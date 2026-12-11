@@ -1,0 +1,174 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Make a signal and hear it</title>
+<meta name="claude:search" content="A beginner signal studio. You switch on up to six sine waves, set each frequency and amplitude, change the wave shape, add noise, and press Play to hear the result while a live time plot and spectrum update. It also writes the matching MATLAB code with a copy button. Like a simple synthesizer or tone generator for learning signals.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a patient teacher; calm, exact, encouraging. Hear a signal.
+   IDEA: a lab notebook beside an oscilloscope bench, one experiment per page.
+   PICTURE: live traces you drive yourself, input in slate, output in red.
+   COLOUR and TYPE: white, ink, red #e3120b accent, slate #2e6f8e, pale #e3ecf0 panels; Source Serif 4 + Inter.
+   LAYOUT: one column of numbered experiments, each = idea, live plot, controls, takeaway. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef1);--mut:light-dark(#5b6670,#9fb0ba);--pan:light-dark(#e3ecf0,#18262d);--red:light-dark(#e3120b,#ff5a4f);--sl:light-dark(#2e6f8e,#6fb3d4);--grid:light-dark(#d5dde2,#2a3a42);--ghost:light-dark(#b9c3c9,#4a5b64)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:980px;margin:0 auto}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3.2vw,32px)}
+p{max-width:68ch;margin:.5em 0}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:4px 10px;margin-bottom:14px}
+.road{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.road li{border:1px solid var(--grid);padding:6px 12px;font-size:14px;color:var(--mut)}
+.road li.on{border-color:var(--red);color:var(--ink);font-weight:600}
+section.band{border-top:1px solid var(--grid)}
+section:nth-of-type(even){background:var(--pan)}
+.num{color:var(--red);font-family:"Source Serif 4",serif;font-size:20px;display:block}
+.fig{position:relative;height:260px;margin:14px 0;background:var(--bg);border:1px solid var(--grid)}
+.fig.s{height:200px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 24px;margin:10px 0}
+label{display:block;font-size:14px;color:var(--mut)}
+label b{color:var(--ink);font-weight:600;white-space:nowrap}
+input[type=range]{width:100%;height:32px;accent-color:var(--red)}
+select{font:16px Inter,sans-serif;padding:8px;width:100%;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--grid)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:15px Inter,sans-serif;min-height:40px;padding:6px 14px;border:1px solid var(--grid);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+.read{font-size:15px;padding:10px 14px;border-left:4px solid var(--sl);background:var(--bg);margin:10px 0}
+.read.bad{border-color:var(--red)}
+.key{font-size:15px;margin-top:14px;padding:14px 16px;border:1px solid var(--grid);background:var(--bg)}
+.key strong{color:var(--red)}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mut)}
+.leg i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.q{margin:16px 0;padding:14px 16px;background:var(--bg);border:1px solid var(--grid)}
+.q p{font-weight:600;margin-top:0}
+.q .seg button{text-align:left}
+.q .fb{font-size:15px;margin-top:8px;min-height:1.4em}
+code,.m{font-family:"Source Serif 4",Georgia,serif;font-style:italic;font-size:1.05em}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--bg)}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--grid);vertical-align:top}th{font-weight:600}.pp{font:15px Inter,sans-serif;min-height:40px;padding:6px 14px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center;margin:10px 0}.sb{font:15px Inter,sans-serif;min-height:44px;padding:6px 14px;border:1px solid var(--grid);background:var(--bg);color:var(--ink);cursor:pointer}
+.big{font-size:18px;min-height:52px;padding:8px 26px;background:var(--red);border-color:var(--red);color:#fff}.vol{display:flex;align-items:center;gap:10px;min-width:220px}
+.small{font-size:14px;color:var(--mut)}
+#waves{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:12px;margin:14px 0}
+.wv{background:var(--bg);border:1px solid var(--grid);padding:10px 14px}.wv.off{opacity:.55}.tg{font-weight:600;color:var(--ink);display:flex;align-items:center;gap:8px;min-height:32px}.tg input{width:20px;height:20px;accent-color:var(--red)}
+pre{background:var(--bg);border:1px solid var(--grid);padding:14px;font:14px/1.5 ui-monospace,Menlo,Consolas,monospace;white-space:pre}
+</style></head><body>
+<header class="band"><div class="wrap">
+<span class="tab">Hands-on</span>
+<h1>Make a signal and hear it</h1>
+<p>A sound is a signal: air pressure going up and down very fast. Your speaker turns numbers into that movement. Below you build a signal from sine waves, exactly like <span class="m">y = A · sin(2π · f · t)</span>, and listen to it. Press <strong>Play</strong> first, then move the sliders while it plays. Use headphones or speakers at a low volume.</p>
+<div class="row" style="margin-top:14px"><button class="pp big" id="play">▶ Play</button>
+<label class="vol">Volume <input type="range" id="vol" min="0" max="1" step="0.01" value="0.3"></label></div>
+</div></header>
+
+<section class="band"><div class="wrap">
+<span class="num">Step 1</span><h2>One sine wave</h2>
+<p>Start with just wave 1 switched on. Drag its <strong>frequency</strong>: higher frequency sounds higher in pitch. Drag its <strong>amplitude</strong>: bigger amplitude sounds louder. Look at the picture change at the same time. (Laptop speakers can't play much below about 100 Hz, so very low waves may sound quiet.)</p>
+<div class="seg" id="shape" role="group" aria-label="Wave shape for wave 1"><button data-v="sine" class="on">Sine</button><button data-v="square">Square</button><button data-v="sawtooth">Sawtooth</button><button data-v="triangle">Triangle</button></div>
+<p class="small">Other shapes sound buzzier because, as you saw with Fourier series, they contain extra sine waves (harmonics).</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<span class="num">Step 2</span><h2>Mix several waves together</h2>
+<p>Switch on more waves. The signal you hear is the <strong>sum</strong> of all of them. Press <strong>Load my project signal</strong> to get the six frequencies from your project (set 1: 40, 100, 130, 180, 240, 350 Hz), then <strong>Add noise</strong> to hear what <span class="m">X₁₂ = X₁₁ + 1.2·randn</span> sounds like. Later, a filter will remove the noise or some of the waves.</p>
+<div class="row"><button class="sb" id="proj">Load my project signal</button><button class="sb" id="chord">Load a musical chord</button><button class="sb" id="reset">Back to one wave</button></div>
+<div id="waves"></div>
+<label>Noise amount <b id="vn"></b><input type="range" id="noise" min="0" max="1.5" step="0.05" value="0"></label>
+</div></section>
+
+<section class="band"><div class="wrap">
+<span class="num">See it</span><h2>What your signal looks like</h2>
+<div class="two">
+<div><div class="fig"><canvas id="ct"></canvas></div><div class="leg"><span><i style="background:var(--red)"></i>signal over time (a few cycles)</span><span><i style="background:var(--ghost)"></i>noise included</span></div></div>
+<div><div class="fig"><canvas id="cf"></canvas></div><div class="leg"><span><i style="background:var(--sl)"></i>spectrum: one bar per wave, at its frequency</span></div></div>
+</div>
+<p>Left is the <strong>time domain</strong> (what an oscilloscope shows). Right is the <strong>frequency domain</strong> (what the FFT in your project shows): each sine wave becomes a single bar, as high as its amplitude. Noise spreads across all frequencies, which is why it is hard to remove.</p>
+</div></section>
+
+<section class="band"><div class="wrap">
+<span class="num">Do it in MATLAB</span><h2>The same signal as MATLAB code</h2>
+<p>This code updates as you move the sliders. Copy it into MATLAB and press Run to hear the same sound. Each line has a comment saying what it does.</p>
+<div class="row"><button class="sb" id="copy">Copy code</button><span id="copied" class="small"></span></div>
+<pre id="code"></pre>
+<div class="key"><strong>Try this:</strong> load your project signal, then switch the waves off one at a time and listen. When a filter "blocks the F3 and F4 components", that is exactly what it does: like switching off waves 3 and 4.</div>
+</div></section>
+
+<script>
+{
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);const css=n=>{probe.style.color='var('+n+')';return getComputedStyle(probe).color};
+const $=id=>document.getElementById(id);
+function setup(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.max(1,r.width*d);cv.height=Math.max(1,r.height*d);const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);return{g,W:r.width,H:r.height}}
+function axes(cv,o){const {g,W,H}=setup(cv);const L=o.L??40,R=10,T=12,B=o.xl?30:16;const pw=W-L-R,ph=H-T-B;
+ const X=x=>L+(x-o.x0)/(o.x1-o.x0)*pw,Y=y=>T+(o.y1-y)/(o.y1-o.y0)*ph;
+ g.font='12px Inter,sans-serif';g.strokeStyle=css('--grid');g.fillStyle=css('--mut');g.lineWidth=1;
+ (o.yt||[]).forEach(v=>{g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-R,Y(v));g.stroke();g.textAlign='right';g.fillText(v,L-6,Y(v)+4)});
+ (o.xt||[]).forEach(v=>{g.textAlign='center';if(W>420||o.xt.indexOf(v)%2==0)g.fillText(v,X(v),H-B+16)});
+ if(o.xl){g.textAlign='right';g.fillText(o.xl,W-R,H-4)}
+ g.strokeStyle=css('--ink');g.globalAlpha=.5;g.beginPath();g.moveTo(L,Y(Math.max(o.y0,Math.min(o.y1,0))));g.lineTo(W-R,Y(Math.max(o.y0,Math.min(o.y1,0))));g.stroke();g.globalAlpha=1;
+ return{g,X,Y,W,H,L,R,T,B}}
+function line(a,pts,col,w=2){const{g,X,Y}=a;g.strokeStyle=col;g.lineWidth=w;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke()}
+function stems(a,pts,col,r=3){const{g,X,Y}=a;g.strokeStyle=col;g.fillStyle=col;g.lineWidth=1.5;pts.forEach(([x,y])=>{g.beginPath();g.moveTo(X(x),Y(0));g.lineTo(X(x),Y(y));g.stroke();g.beginPath();g.arc(X(x),Y(y),r,0,7);g.fill()})}
+const range=(a,b,n)=>Array.from({length:n},(_,i)=>a+(b-a)*i/(n-1));
+
+const PRE={one:[[440,1,1]],proj:[[40,1.5,1],[100,1.2,1],[130,2.1,1],[180,1.4,1],[240,1.8,1],[350,1.3,1]],chord:[[262,1,1],[330,.8,1],[392,.8,1]]};
+let W=[];let shape='sine';
+function setW(p){W=Array.from({length:6},(_,i)=>p[i]?{f:p[i][0],a:p[i][1],on:true}:{f:[440,550,660,770,880,990][i],a:.5,on:false});build();upd()}
+function build(){$('waves').innerHTML=W.map((w,i)=>`<div class="wv${w.on?'':' off'}" data-i="${i}"><label class="tg"><input type="checkbox" ${w.on?'checked':''} data-k="on"> Wave ${i+1}${i==0?' (shape: <span id="shn">'+shape+'</span>)':''}</label>
+<label>Frequency <b>${w.f} Hz</b><input type="range" min="20" max="1500" step="5" value="${w.f}" data-k="f"></label>
+<label>Amplitude <b>${w.a.toFixed(1)}</b><input type="range" min="0" max="3" step="0.1" value="${w.a}" data-k="a"></label></div>`).join('')}
+$('waves').addEventListener('input',e=>{const el=e.target,box=el.closest('.wv');if(!box)return;const i=+box.dataset.i,k=el.dataset.k;
+ if(k=='on'){W[i].on=el.checked;box.classList.toggle('off',!el.checked)}else{W[i][k]=+el.value;el.previousElementSibling.textContent=k=='f'?el.value+' Hz':(+el.value).toFixed(1)}upd()});
+$('proj').onclick=()=>setW(PRE.proj);$('chord').onclick=()=>setW(PRE.chord);$('reset').onclick=()=>{setW(PRE.one);$('noise').value=0};
+$('shape').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;shape=b.dataset.v;[...$('shape').children].forEach(c=>c.classList.toggle('on',c==b));const s=$('shn');if(s)s.textContent=shape;upd()});
+$('noise').addEventListener('input',upd);$('vol').addEventListener('input',upd);
+
+/* audio */
+let ctx=null,oscs=[],gains=[],nG=null,master=null,playing=false;
+function startAudio(){ctx=new (window.AudioContext||window.webkitAudioContext)();master=ctx.createGain();master.gain.value=0;master.connect(ctx.destination);
+ W.forEach((w,i)=>{const o=ctx.createOscillator(),g=ctx.createGain();o.frequency.value=w.f;g.gain.value=0;o.connect(g).connect(master);o.start();oscs[i]=o;gains[i]=g});
+ const len=ctx.sampleRate*2,buf=ctx.createBuffer(1,len,ctx.sampleRate),d=buf.getChannelData(0);for(let i=0;i<len;i++){const u=Math.random()||1e-9,v=Math.random();d[i]=Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v)}
+ const src=ctx.createBufferSource();src.buffer=buf;src.loop=true;nG=ctx.createGain();nG.gain.value=0;src.connect(nG).connect(master);src.start()}
+function audioUpd(){if(!ctx)return;const now=ctx.currentTime,n=+$('noise').value;const tot=W.reduce((s,w)=>s+(w.on?w.a:0),0)+n*2.5||1;
+ W.forEach((w,i)=>{oscs[i].type=i==0?shape:'sine';oscs[i].frequency.setTargetAtTime(w.f,now,.02);gains[i].gain.setTargetAtTime(w.on?w.a/tot:0,now,.02)});
+ nG.gain.setTargetAtTime(n/tot,now,.02);master.gain.setTargetAtTime(playing?+$('vol').value*.8:0,now,.03)}
+$('play').onclick=async()=>{try{if(!ctx)startAudio();await ctx.resume();playing=!playing;$('play').textContent=playing?'■ Stop':'▶ Play';audioUpd()}catch(err){$('play').textContent='Sound is not available here'}};
+
+/* plots */
+let seed=3;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};const NZ=Array.from({length:2000},()=>Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(2*Math.PI*rnd()));
+const wf=(s,x)=>{const p=((x%1)+1)%1;return s=='sine'?Math.sin(2*Math.PI*p):s=='square'?(p<.5?1:-1):s=='sawtooth'?2*p-1:(p<.5?4*p-1:3-4*p)};
+function plots(){const n=+$('noise').value,N=1000;const on=W.filter(w=>w.on);const minF=Math.min(...on.map(w=>w.f),440);const dur=Math.min(.1,Math.max(.01,Math.ceil(5/minF*100)/100));const ms=dur*1000;
+ const clean=t=>W.reduce((s,w,i)=>s+(w.on?w.a*wf(i==0?shape:'sine',w.f*t):0),0);
+ const m=Math.max(1,on.reduce((s,w)=>s+w.a,0)+(n?n*2.5:0));
+ const a=axes($('ct'),{x0:0,x1:ms,y0:-m,y1:m,yt:[-Math.round(m),0,Math.round(m)],xt:[0,ms/4,ms/2,ms*3/4,ms].map(v=>+v.toFixed(1)),xl:'time (ms)',L:30});
+ if(n)line(a,Array.from({length:N},(_,k)=>{const t=k/N*dur;return[t*1000,clean(t)+n*NZ[k%2000]]}),css('--ghost'),1);
+ line(a,Array.from({length:N},(_,k)=>{const t=k/N*dur;return[t*1000,clean(t)]}),css('--red'),2);
+ const fmax=Math.max(500,...on.map(w=>w.f*(1+0.1)));const b=axes($('cf'),{x0:0,x1:fmax,y0:0,y1:3.2,yt:[0,1,2,3],xt:(()=>{const st=fmax>1200?500:fmax>600?200:100;const a=[];for(let v=0;v<=fmax;v+=st)a.push(v);return a})(),xl:'frequency (Hz)',L:30});
+ if(n){b.g.fillStyle=css('--ghost');b.g.globalAlpha=.5;b.g.fillRect(b.X(0),b.Y(n*.25),b.X(fmax)-b.X(0),b.Y(0)-b.Y(n*.25));b.g.globalAlpha=1}
+ stems(b,on.map(w=>[w.f,w.a]),css('--sl'),4);
+ if(on[0]&&W[0].on&&shape!='sine'){const f=W[0].f,A=W[0].a,h=[];for(let k=2;k*f<fmax;k++){const c=shape=='square'?(k%2?1/k:0):shape=='sawtooth'?1/k:(k%2?1/(k*k):0);if(c)h.push([k*f,A*c])}stems(b,h,css('--red'),3)}}
+
+/* matlab */
+function code(){const n=+$('noise').value,on=W.map((w,i)=>({...w,i:i+1})).filter(w=>w.on);
+ const fn=shape=='sine'?'sin':shape=='square'?'square':shape=='sawtooth'?'sawtooth':'sawtooth';
+ let s=`fs = 8000;              % sampling rate: 8000 samples per second\nt  = 0:1/fs:2;          % time from 0 to 2 s, one value every 1/fs s\n\n`;
+ s+=on.map(w=>`A${w.i} = ${w.a}; F${w.i} = ${w.f};   % wave ${w.i}: amplitude and frequency (Hz)`).join('\n')+'\n\n';
+ s+='x = '+(on.length?on.map(w=>{const arg=`2*pi*F${w.i}*t`;let term=`sin(${arg})`;if(w.i==1&&shape!='sine')term=shape=='triangle'?`sawtooth(${arg}, 0.5)`:`${fn}(${arg})`;return`A${w.i}*${term}`}).join(' + '):'zeros(size(t))')+';   % add the waves together\n';
+ if(n)s+=`x = x + ${n}*randn(size(t));   % add random noise (like X12 in your project)\n`;
+ s+=`\nplot(t(1:800), x(1:800))  % draw the first 0.1 s\nxlabel('time (s)'); ylabel('x(t)')\n\nsound(x / max(abs(x)), fs) % scale to between -1 and 1, then play it`;
+ if(shape=='square'||shape=='sawtooth'||shape=='triangle')s+=`\n% square() and sawtooth() need the Signal Processing Toolbox`;
+ $('code').textContent=s}
+$('copy').onclick=async()=>{try{await navigator.clipboard.writeText($('code').textContent);$('copied').textContent='Copied.'}catch(e){$('copied').textContent='Select the code and copy it by hand.'}};
+
+function upd(){$('vn').textContent=(+$('noise').value).toFixed(2);plots();code();audioUpd()}
+setW(PRE.one);
+const ro=new ResizeObserver(plots);document.querySelectorAll('.fig').forEach(f=>ro.observe(f));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',plots);
+new MutationObserver(plots).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+}
+</script></body></html>

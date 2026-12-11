@@ -1,0 +1,237 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Basics with practice</title>
+<meta name="claude:search" content="A gentle beginner page that builds the basics for signal processing in six small steps: reading a graph, formulas as recipes, period and frequency, degrees and radians, the sine from a circle, and amplitude. Each step has a picture you can move, a worked example, and endless practice problems with hints, worked solutions and a progress bar. Like a friendly maths workbook with live graphs.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a patient teacher; calm, exact, encouraging. Basics with practice.
+   IDEA: a lab notebook beside an oscilloscope bench, one experiment per page.
+   PICTURE: live traces you drive yourself, input in slate, output in red.
+   COLOUR and TYPE: white, ink, red #e3120b accent, slate #2e6f8e, pale #e3ecf0 panels; Source Serif 4 + Inter.
+   LAYOUT: one column of numbered experiments, each = idea, live plot, controls, takeaway. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef1);--mut:light-dark(#5b6670,#9fb0ba);--pan:light-dark(#e3ecf0,#18262d);--red:light-dark(#e3120b,#ff5a4f);--sl:light-dark(#2e6f8e,#6fb3d4);--grid:light-dark(#d5dde2,#2a3a42);--ghost:light-dark(#b9c3c9,#4a5b64)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:980px;margin:0 auto}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3.2vw,32px)}
+p{max-width:68ch;margin:.5em 0}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:4px 10px;margin-bottom:14px}
+.road{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.road li{border:1px solid var(--grid);padding:6px 12px;font-size:14px;color:var(--mut)}
+.road li.on{border-color:var(--red);color:var(--ink);font-weight:600}
+section.band{border-top:1px solid var(--grid)}
+section:nth-of-type(even){background:var(--pan)}
+.num{color:var(--red);font-family:"Source Serif 4",serif;font-size:20px;display:block}
+.fig{position:relative;height:260px;margin:14px 0;background:var(--bg);border:1px solid var(--grid)}
+.fig.s{height:200px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 24px;margin:10px 0}
+label{display:block;font-size:14px;color:var(--mut)}
+label b{color:var(--ink);font-weight:600;white-space:nowrap}
+input[type=range]{width:100%;height:32px;accent-color:var(--red)}
+select{font:16px Inter,sans-serif;padding:8px;width:100%;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--grid)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:15px Inter,sans-serif;min-height:40px;padding:6px 14px;border:1px solid var(--grid);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+.read{font-size:15px;padding:10px 14px;border-left:4px solid var(--sl);background:var(--bg);margin:10px 0}
+.read.bad{border-color:var(--red)}
+.key{font-size:15px;margin-top:14px;padding:14px 16px;border:1px solid var(--grid);background:var(--bg)}
+.key strong{color:var(--red)}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mut)}
+.leg i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.q{margin:16px 0;padding:14px 16px;background:var(--bg);border:1px solid var(--grid)}
+.q p{font-weight:600;margin-top:0}
+.q .seg button{text-align:left}
+.q .fb{font-size:15px;margin-top:8px;min-height:1.4em}
+code,.m{font-family:"Source Serif 4",Georgia,serif;font-style:italic;font-size:1.05em}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+table{border-collapse:collapse;width:100%;font-size:15px;background:var(--bg)}th,td{text-align:left;padding:9px 10px;border-bottom:1px solid var(--grid);vertical-align:top}th{font-weight:600}.pp{font:15px Inter,sans-serif;min-height:40px;padding:6px 14px;border:1px solid var(--ink);background:var(--ink);color:var(--bg);cursor:pointer}
+.prog{display:flex;align-items:center;gap:12px;margin-top:18px;font-size:14px;color:var(--mut)}.bar{flex:1;max-width:420px;height:10px;background:var(--pan);border:1px solid var(--grid)}.bar i{display:block;height:100%;width:0;background:var(--red);transition:width .3s}
+.road a{color:inherit;text-decoration:none}
+.ex{margin:14px 0;padding:14px 18px;background:var(--bg);border-left:4px solid var(--ink);font-size:15.5px}.ex ol{margin:8px 0;padding-left:22px}
+.prac{margin:18px 0;padding:16px 18px;border:2px solid var(--red);background:var(--bg)}.ph{display:flex;justify-content:space-between;flex-wrap:wrap;gap:8px}.sc{font-size:14px;color:var(--mut)}
+.pq{font-size:17px}.row{display:flex;flex-wrap:wrap;gap:8px;align-items:center}.row input{font:17px Inter,sans-serif;padding:8px 10px;min-height:44px;width:150px;border:1px solid var(--ink);background:var(--bg);color:var(--ink)}
+.sb{font:15px Inter,sans-serif;min-height:44px;padding:6px 14px;border:1px solid var(--grid);background:var(--bg);color:var(--ink);cursor:pointer}
+.fb{margin-top:10px;font-size:15.5px;min-height:1.5em}.fb.ok b{color:var(--sl)}.fb.no b{color:var(--red)}
+</style></head><body>
+<header class="band"><div class="wrap">
+<span class="tab">Starting from zero</span>
+<h1>Step by step: the basics, with lots of practice</h1>
+<p>Let's slow right down. No formulas you haven't seen, no rush. This page has six small steps. Each step has a short explanation, a picture you can play with, one example solved for you line by line, and then <strong>practice problems that never run out</strong>. Every problem has a <em>Hint</em> button and a <em>Show me how</em> button, so you can never get stuck. Aim for 5 correct answers in a step before moving to the next one.</p>
+<div class="prog"><div class="bar"><i id="pbar"></i></div><span id="ptxt"></span></div>
+<ul class="road" id="steps"></ul>
+</div></header>
+
+<section class="band" id="step1"><div class="wrap">
+<span class="num">Step 1</span><h2>What is a signal? Reading a graph</h2>
+<p>A <strong>signal</strong> is just a number that changes over time. The temperature in a room, the speed of a robot wheel, the voltage from a microphone. We draw it as a <strong>graph</strong>: time goes along the bottom (left to right), and the value goes up the side.</p>
+<p>To read a graph at a certain time: find that time on the bottom axis, go straight up until you hit the line, then go straight left to read the value.</p>
+<div class="fig"><canvas id="e1"></canvas></div>
+<label>Move the time and watch the dot <b id="ve1"></b><input type="range" id="se1" min="0" max="10" step="0.5" value="3"></label>
+<div class="ex"><b>Example, solved.</b> The graph above shows a robot's distance from a wall. What is the distance at time 3 s?
+<ol><li>Find 3 on the time axis (bottom).</li><li>Go straight up to the line. The dot shows where.</li><li>Look left to the value axis: <span id="ex1v"></span>.</li></ol></div>
+<div class="prac" data-s="1"></div>
+</div></section>
+
+<section class="band" id="step2"><div class="wrap">
+<span class="num">Step 2</span><h2>A formula is a recipe: put a number in, get a number out</h2>
+<p>Instead of a picture, a signal can be written as a <strong>formula</strong> (also called a <em>function</em>). For example <span class="m">y = 2·t + 1</span> means: <em>take the time t, multiply by 2, then add 1</em>. Do that for many times, put a dot for each one, and you get the graph.</p>
+<div class="fig s"><canvas id="e2"></canvas></div>
+<label>Choose t <b id="ve2"></b><input type="range" id="se2" min="0" max="5" step="1" value="2"></label>
+<div class="ex"><b>Example, solved.</b> If <span class="m">y = 2·t + 1</span>, what is y when t = 3?
+<ol><li>Replace t with 3: y = 2·3 + 1.</li><li>Multiply first: 2·3 = 6.</li><li>Then add: 6 + 1 = <b>7</b>.</li></ol></div>
+<div class="prac" data-s="2"></div>
+</div></section>
+
+<section class="band" id="step3"><div class="wrap">
+<span class="num">Step 3</span><h2>Repeating signals: period and frequency</h2>
+<p>Many signals repeat the same shape again and again, like a swing going back and forth. One complete shape is called a <strong>cycle</strong>.</p>
+<p>The <strong>period T</strong> is how long one cycle takes, in seconds. The <strong>frequency f</strong> is how many cycles happen in one second, measured in <strong>hertz (Hz)</strong>. They are opposites: <span class="m">f = 1 / T</span> and <span class="m">T = 1 / f</span>. A fast swing has a short period and a high frequency.</p>
+<div class="fig"><canvas id="e3"></canvas></div>
+<label>Frequency <b id="ve3"></b><input type="range" id="se3" min="1" max="6" step="1" value="2"></label>
+<div class="ex"><b>Example, solved.</b> A signal does 4 cycles every second. What are its frequency and period?
+<ol><li>Cycles per second is the frequency: f = <b>4 Hz</b>.</li><li>Period T = 1 / f = 1 / 4 = <b>0.25 s</b>. Each cycle takes a quarter of a second.</li></ol></div>
+<div class="prac" data-s="3"></div>
+</div></section>
+
+<section class="band" id="step4"><div class="wrap">
+<span class="num">Step 4</span><h2>Angles: degrees and radians</h2>
+<p>An angle measures how far you have turned. A full turn is <strong>360 degrees</strong>. Mathematicians also use another unit, the <strong>radian</strong>. A full turn is <strong>2π radians</strong> (π ≈ 3.14, so 2π ≈ 6.28). Half a turn is 180° = π radians. That one fact is all you need:</p>
+<p style="text-align:center;font-size:19px" class="m">radians = degrees × π / 180 &nbsp;&nbsp;&nbsp; degrees = radians × 180 / π</p>
+<div class="fig" style="height:260px"><canvas id="e4"></canvas></div>
+<label>Turn the arrow <b id="ve4"></b><input type="range" id="se4" min="0" max="360" step="15" value="90"></label>
+<div class="ex"><b>Example, solved.</b> Convert 90° to radians.
+<ol><li>Use radians = degrees × π / 180.</li><li>90 × π / 180 = π × 90/180 = π × ½.</li><li>So 90° = <b>π/2</b> radians ≈ 1.57. (A quarter turn.)</li></ol>
+You can type answers like <code>pi/2</code>, <code>3pi/4</code> or a decimal like <code>1.57</code>.</div>
+<div class="prac" data-s="4"></div>
+</div></section>
+
+<section class="band" id="step5"><div class="wrap">
+<span class="num">Step 5</span><h2>Where the sine wave comes from</h2>
+<p>Imagine a point going round a circle of radius 1. At each angle, ask: <em>how high is the point above the middle line?</em> That height is called the <strong>sine</strong> of the angle, written <span class="m">sin(angle)</span>. Going round and plotting the height gives the famous wave shape.</p>
+<div class="two"><div><div class="fig" style="height:240px"><canvas id="e5c"></canvas></div></div><div><div class="fig" style="height:240px"><canvas id="e5w"></canvas></div></div></div>
+<label>Angle <b id="ve5"></b><input type="range" id="se5" min="0" max="360" step="15" value="30"></label>
+<div class="ex"><b>Example, solved.</b> What is sin(90°)?
+<ol><li>90° is a quarter turn: the point is at the very top of the circle.</li><li>The top is 1 above the middle (the radius is 1).</li><li>So sin(90°) = <b>1</b>. At 270° the point is at the bottom, so sin(270°) = −1.</li></ol>
+Values to remember: sin 0° = 0, sin 30° = 0.5, sin 90° = 1, sin 180° = 0, sin 270° = −1.</div>
+<div class="prac" data-s="5"></div>
+</div></section>
+
+<section class="band" id="step6"><div class="wrap">
+<span class="num">Step 6</span><h2>Reading a real sine wave: amplitude and frequency</h2>
+<p>Now put it together. A sine wave signal is written <span class="m">y = A · sin(2π · f · t)</span>. Don't panic at the letters. <strong>A</strong> (amplitude) is just how high the wave goes. <strong>f</strong> is the frequency from Step 3. The <span class="m">2π</span> is there because one cycle is a full turn, 2π radians, from Step 4.</p>
+<div class="fig"><canvas id="e6"></canvas></div>
+<div class="ctl"><label>Amplitude A <b id="ve6a"></b><input type="range" id="se6a" min="0.5" max="3" step="0.5" value="2"></label><label>Frequency f <b id="ve6f"></b><input type="range" id="se6f" min="1" max="5" step="1" value="3"></label></div>
+<div class="ex"><b>Example, solved.</b> A wave goes up to 2 and down to −2, and makes 3 full cycles in 1 second. Write its formula.
+<ol><li>Highest point is 2, so A = 2.</li><li>3 cycles in 1 s, so f = 3 Hz.</li><li>Formula: <b>y = 2 · sin(2π · 3 · t)</b>.</li></ol>
+This is exactly how your project signal is built, just with six waves added together.</div>
+<div class="prac" data-s="6"></div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<span class="num">What's next</span><h2>When you finish all six steps</h2>
+<p>You will have everything needed to go back to Lesson 0 and find it much easier. Tell me in the thread how many problems you got right in each step, and which step felt hardest. I'll make more practice for that one before we move on.</p>
+</div></section>
+
+<script>
+{
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);const css=n=>{probe.style.color='var('+n+')';return getComputedStyle(probe).color};
+const $=id=>document.getElementById(id);
+function setup(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.max(1,r.width*d);cv.height=Math.max(1,r.height*d);const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);return{g,W:r.width,H:r.height}}
+function axes(cv,o){const {g,W,H}=setup(cv);const L=o.L??40,R=10,T=12,B=o.xl?30:16;const pw=W-L-R,ph=H-T-B;
+ const X=x=>L+(x-o.x0)/(o.x1-o.x0)*pw,Y=y=>T+(o.y1-y)/(o.y1-o.y0)*ph;
+ g.font='12px Inter,sans-serif';g.strokeStyle=css('--grid');g.fillStyle=css('--mut');g.lineWidth=1;
+ (o.yt||[]).forEach(v=>{g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-R,Y(v));g.stroke();g.textAlign='right';g.fillText(v,L-6,Y(v)+4)});
+ (o.xt||[]).forEach(v=>{g.textAlign='center';if(W>420||o.xt.indexOf(v)%2==0)g.fillText(v,X(v),H-B+16)});
+ if(o.xl){g.textAlign='right';g.fillText(o.xl,W-R,H-4)}
+ g.strokeStyle=css('--ink');g.globalAlpha=.5;g.beginPath();g.moveTo(L,Y(Math.max(o.y0,Math.min(o.y1,0))));g.lineTo(W-R,Y(Math.max(o.y0,Math.min(o.y1,0))));g.stroke();g.globalAlpha=1;
+ return{g,X,Y,W,H,L,R,T,B}}
+function line(a,pts,col,w=2){const{g,X,Y}=a;g.strokeStyle=col;g.lineWidth=w;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke()}
+function stems(a,pts,col,r=3){const{g,X,Y}=a;g.strokeStyle=col;g.fillStyle=col;g.lineWidth=1.5;pts.forEach(([x,y])=>{g.beginPath();g.moveTo(X(x),Y(0));g.lineTo(X(x),Y(y));g.stroke();g.beginPath();g.arc(X(x),Y(y),r,0,7);g.fill()})}
+const range=(a,b,n)=>Array.from({length:n},(_,i)=>a+(b-a)*i/(n-1));
+
+const R=(a,b)=>a+Math.floor(Math.random()*(b-a+1)),pick=a=>a[Math.floor(Math.random()*a.length)];
+const fmt=v=>(+v.toFixed(3)).toString();
+function parse(s){s=s.trim().toLowerCase().replace(/π/g,'pi').replace(/\s+/g,'').replace(',','.');if(!s)return NaN;
+ const m=s.match(/^(-?\d*\.?\d*)\*?pi(?:\/(\d+\.?\d*))?$/);if(m){const c=m[1]===''?1:m[1]==='-'?-1:+m[1];return c*Math.PI/(m[2]?+m[2]:1)}
+ const f=s.match(/^(-?\d+\.?\d*)\/(\d+\.?\d*)$/);if(f)return +f[1]/+f[2];return /^-?\d*\.?\d+$/.test(s)?+s:NaN}
+
+/* explore widgets */
+const wall=[[0,2],[2,6],[4,6],[6,3],[8,8],[10,5]];
+const lerp=(pts,t)=>{for(let i=1;i<pts.length;i++)if(t<=pts[i][0]){const[a,b]=[pts[i-1],pts[i]];return a[1]+(b[1]-a[1])*(t-a[0])/(b[0]-a[0])}return pts[pts.length-1][1]};
+function readDot(a,t,v){const{g,X,Y}=a;g.setLineDash([4,4]);g.strokeStyle=css('--sl');g.lineWidth=1.5;g.beginPath();g.moveTo(X(t),Y(0));g.lineTo(X(t),Y(v));g.lineTo(a.L,Y(v));g.stroke();g.setLineDash([]);g.fillStyle=css('--red');g.beginPath();g.arc(X(t),Y(v),6,0,7);g.fill();g.fillStyle=css('--ink');g.font='600 13px Inter,sans-serif';g.textAlign='left';g.fillText('('+fmt(t)+', '+fmt(v)+')',X(t)+9,Y(v)-8)}
+function e1(){const t=+$('se1').value,v=lerp(wall,t);$('ve1').textContent=t+' s';$('ex1v').innerHTML='<b>'+fmt(lerp(wall,3))+' m</b>';
+ const a=axes($('e1'),{x0:0,x1:10,y0:0,y1:9,yt:[0,2,4,6,8],xt:[0,2,4,6,8,10],xl:'time (s)',L:34});line(a,wall,css('--ink'),2.5);readDot(a,t,v);a.g.fillStyle=css('--mut');a.g.textAlign='left';a.g.fillText('distance (m)',a.L+6,a.T+10)}
+function e2(){const t=+$('se2').value;$('ve2').textContent=t+'  →  y = 2·'+t+' + 1 = '+(2*t+1);
+ const a=axes($('e2'),{x0:0,x1:5,y0:0,y1:12,yt:[0,4,8,12],xt:[0,1,2,3,4,5],xl:'t',L:34});
+ line(a,[[0,1],[5,11]],css('--ghost'),1.5);for(let k=0;k<=t;k++){a.g.fillStyle=css('--sl');a.g.beginPath();a.g.arc(a.X(k),a.Y(2*k+1),4,0,7);a.g.fill()}readDot(a,t,2*t+1)}
+function e3(){const f=+$('se3').value;$('ve3').textContent=f+' Hz  (period T = 1/'+f+' = '+fmt(1/f)+' s)';
+ const a=axes($('e3'),{x0:0,x1:1,y0:-1.4,y1:1.4,yt:[-1,0,1],xt:[0,.25,.5,.75,1],xl:'time (s)',L:30});
+ for(let k=0;k<f;k++){a.g.fillStyle=k%2?css('--pan'):'transparent';a.g.fillRect(a.X(k/f),a.T,a.X(1/f)-a.X(0),a.H-a.T-a.B)}
+ line(a,range(0,1,600).map(t=>[t,Math.sin(2*Math.PI*f*t)]),css('--red'),2.5);
+ a.g.fillStyle=css('--ink');a.g.textAlign='center';a.g.font='12px Inter,sans-serif';for(let k=0;k<f;k++)a.g.fillText('cycle '+(k+1),a.X((k+.5)/f),a.T+12)}
+function circ(cv,deg,showH){const{g,W,H}=setup(cv);const r=Math.min(W,H)/2-30,cx=W/2,cy=H/2,th=deg*Math.PI/180;
+ g.strokeStyle=css('--grid');g.lineWidth=1;g.beginPath();g.moveTo(8,cy);g.lineTo(W-8,cy);g.moveTo(cx,8);g.lineTo(cx,H-8);g.stroke();
+ g.strokeStyle=css('--ghost');g.lineWidth=2;g.beginPath();g.arc(cx,cy,r,0,7);g.stroke();
+ g.fillStyle=css('--red');g.globalAlpha=.15;g.beginPath();g.moveTo(cx,cy);g.arc(cx,cy,r*.4,0,-th,true);g.fill();g.globalAlpha=1;
+ const px=cx+r*Math.cos(th),py=cy-r*Math.sin(th);g.strokeStyle=css('--ink');g.lineWidth=2.5;g.beginPath();g.moveTo(cx,cy);g.lineTo(px,py);g.stroke();
+ if(showH){g.strokeStyle=css('--sl');g.lineWidth=4;g.beginPath();g.moveTo(px,cy);g.lineTo(px,py);g.stroke()}
+ g.fillStyle=css('--red');g.beginPath();g.arc(px,py,6,0,7);g.fill();g.font='12px Inter,sans-serif';g.fillStyle=css('--mut');g.textAlign='left';g.fillText('0°',cx+r+4,cy-4);g.fillText('90°',cx+4,cy-r-6);g.textAlign='right';g.fillText('180°',cx-r-4,cy-4);g.textAlign='left';g.fillText('270°',cx+4,cy+r+14)}
+const radTxt=d=>{const g=(a,b)=>b?g(b,a%b):a;if(d==0)return'0';const k=g(d,180),n=d/k,m=180/k;return(n==1?'':n)+'π'+(m==1?'':'/'+m)};
+function e4(){const d=+$('se4').value;$('ve4').textContent=d+'° = '+radTxt(d)+' rad ≈ '+(d*Math.PI/180).toFixed(2)+' rad';circ($('e4'),d,false)}
+function e5(){const d=+$('se5').value;$('ve5').textContent=d+'°   →   height sin('+d+'°) = '+fmt(Math.sin(d*Math.PI/180));circ($('e5c'),d,true);
+ const a=axes($('e5w'),{x0:0,x1:360,y0:-1.2,y1:1.2,yt:[-1,0,1],xt:[0,90,180,270,360],xl:'angle (°)',L:30});
+ line(a,range(0,360,300).map(x=>[x,Math.sin(x*Math.PI/180)]),css('--ghost'),1.5);line(a,range(0,d,Math.max(2,d)).map(x=>[x,Math.sin(x*Math.PI/180)]),css('--red'),2.5);
+ const v=Math.sin(d*Math.PI/180);a.g.strokeStyle=css('--sl');a.g.lineWidth=4;a.g.beginPath();a.g.moveTo(a.X(d),a.Y(0));a.g.lineTo(a.X(d),a.Y(v));a.g.stroke()}
+function wave(cv,A,f){const a=axes(cv,{x0:0,x1:1,y0:-3.4,y1:3.4,yt:[-3,-2,-1,0,1,2,3],xt:[0,.25,.5,.75,1],xl:'time (s)',L:30});line(a,range(0,1,700).map(t=>[t,A*Math.sin(2*Math.PI*f*t)]),css('--red'),2.5);return a}
+function e6(){const A=+$('se6a').value,f=+$('se6f').value;$('ve6a').textContent=A;$('ve6f').textContent=f+' Hz';wave($('e6'),A,f)}
+
+/* problem generators: return {q, ans, tol, hint, sol, draw?} */
+const G={
+1:()=>{const pts=[[0,R(1,5)]];for(let t=2;t<=10;t+=2)pts.push([t,R(0,8)]);const t=pick([0,2,4,6,8,10,1,3,5,7,9]);const v=lerp(pts,t);
+ return{q:`Here is a new signal. What is its value at time <b>${t} s</b>?`,ans:v,tol:.26,draw:cv=>{const a=axes(cv,{x0:0,x1:10,y0:0,y1:9,yt:[0,2,4,6,8],xt:[0,1,2,3,4,5,6,7,8,9,10],xl:'time (s)',L:30});line(a,pts,css('--ink'),2.5)},
+ hint:`Find ${t} on the bottom axis, go straight up to the line, then left. ${t%2?'It is halfway between two corners, so take the number halfway between their values.':''}`,sol:`At t = ${t} the line is at <b>${fmt(v)}</b>.`}},
+2:()=>{const a=R(1,5),b=R(0,6),t=R(0,6),k=pick([0,0,1]);if(k){const y=a*t+b;return{q:`If <span class="m">y = ${a}·t + ${b}</span>, which time t gives y = ${y}?`,ans:t,tol:.01,hint:`Undo the recipe backwards: first subtract ${b}, then divide by ${a}.`,sol:`${y} − ${b} = ${y-b}, then ${y-b} ÷ ${a} = <b>${t}</b>.`}}
+ return{q:`If <span class="m">y = ${a}·t + ${b}</span>, what is y when t = ${t}?`,ans:a*t+b,tol:.01,hint:`Replace t with ${t}. Multiply ${a} × ${t} first, then add ${b}.`,sol:`${a} × ${t} = ${a*t}, then ${a*t} + ${b} = <b>${a*t+b}</b>.`}},
+3:()=>{const k=R(0,2);if(k==0){const f=R(1,6);return{q:'Count the cycles. What is the frequency of this signal, in Hz?',ans:f,tol:.01,draw:cv=>wave(cv,2,f),hint:'The graph shows exactly 1 second. Count how many times the same up-and-down shape repeats.',sol:`It repeats ${f} times in 1 second, so f = <b>${f} Hz</b>.`}}
+ if(k==1){const f=pick([2,4,5,10,20,50]);return{q:`A signal has frequency <b>${f} Hz</b>. What is its period T, in seconds?`,ans:1/f,tol:.001,hint:'T = 1 / f. Divide 1 by the frequency.',sol:`T = 1 / ${f} = <b>${fmt(1/f)} s</b>.`}}
+ const T=pick([.5,.25,.2,.1,.02,.01]);return{q:`One cycle takes <b>${T} s</b>. What is the frequency, in Hz?`,ans:1/T,tol:.01,hint:'f = 1 / T. Divide 1 by the period.',sol:`f = 1 / ${T} = <b>${fmt(1/T)} Hz</b>.`}},
+4:()=>{const d=pick([30,45,60,90,120,135,180,270,360]);if(Math.random()<.6)return{q:`Convert <b>${d}°</b> to radians.`,ans:d*Math.PI/180,tol:.02,draw:cv=>circ(cv,d,false),hint:`Multiply by π and divide by 180: ${d} × π / 180. Simplify ${d}/180 first.`,sol:`${d} × π / 180 = <b>${radTxt(d)}</b> ≈ ${(d*Math.PI/180).toFixed(2)}.`}
+ return{q:`Convert <b>${radTxt(d)}</b> radians to degrees.`,ans:d,tol:.6,draw:cv=>circ(cv,d,false),hint:'Replace π with 180°, then do the arithmetic.',sol:`${radTxt(d).replace('π','·180°').replace(/^·/,'')} = <b>${d}°</b>.`}},
+5:()=>{const set=[[0,0],[30,.5],[90,1],[150,.5],[180,0],[210,-.5],[270,-1],[330,-.5],[360,0]];const[d,v]=pick(set);
+ return{q:`Using the circle picture, what is <b>sin(${d}°)</b>?`,ans:v,tol:.02,draw:cv=>circ(cv,d,false),hint:`Find ${d}° on the circle. Is the point above the middle line (positive), below (negative), or on it (zero)? Top is 1, bottom is −1, and 30° from the line is halfway up (0.5).`,sol:`At ${d}° the point is ${v>0?'above':v<0?'below':'on'} the middle line, at height <b>${v}</b>.`}},
+6:()=>{const A=pick([.5,1,1.5,2,2.5,3]),f=R(1,5),k=R(0,2);
+ if(k==0)return{q:'What is the amplitude A of this wave?',ans:A,tol:.01,draw:cv=>wave(cv,A,f),hint:'Look at the highest point of the wave and read its value on the left axis.',sol:`The wave peaks at ${A}, so A = <b>${A}</b>.`};
+ if(k==1)return{q:'What is the frequency f of this wave, in Hz?',ans:f,tol:.01,draw:cv=>wave(cv,A,f),hint:'The graph shows 1 second. Count the repeating cycles.',sol:`${f} cycles in 1 s, so f = <b>${f} Hz</b>.`};
+ return{q:`The signal is <span class="m">y = ${A} · sin(2π · ${f} · t)</span>. What is the highest value it ever reaches?`,ans:A,tol:.01,hint:'sin(...) is never bigger than 1. So the biggest y can be is A × 1.',sol:`The biggest sin can be is 1, so y max = ${A} × 1 = <b>${A}</b>.`}}};
+
+const score={};const NEED=5;
+function prog(){const n=Object.values(score).reduce((s,v)=>s+Math.min(v,NEED),0);$('pbar').style.width=(n/(6*NEED)*100)+'%';$('ptxt').textContent=`${n} of ${6*NEED} problems done`;
+ $('steps').innerHTML=[1,2,3,4,5,6].map(i=>`<li class="${(score[i]||0)>=NEED?'on':''}"><a href="#step${i}">Step ${i}: ${Math.min(score[i]||0,NEED)}/${NEED}${(score[i]||0)>=NEED?' ✓':''}</a></li>`).join('')}
+document.querySelectorAll('.prac').forEach(box=>{const s=box.dataset.s;score[s]=0;let cur,tries;
+ box.innerHTML=`<div class="ph"><b>Practice</b><span class="sc"></span></div><p class="pq"></p><div class="fig s pf"><canvas></canvas></div><div class="row"><input type="text" inputmode="decimal" aria-label="Your answer" placeholder="Your answer"><button class="pp ck">Check</button><button class="sb ht">Hint</button><button class="sb sh">Show me how</button><button class="sb nx">New problem</button></div><div class="fb" aria-live="polite"></div>`;
+ const q=box.querySelector('.pq'),fig=box.querySelector('.pf'),cv=fig.querySelector('canvas'),inp=box.querySelector('input'),fb=box.querySelector('.fb'),sc=box.querySelector('.sc');
+ const redraw=()=>{if(cur&&cur.draw)cur.draw(cv)};box._redraw=redraw;
+ function next(){cur=G[s]();tries=0;q.innerHTML=cur.q;fig.style.display=cur.draw?'block':'none';inp.value='';fb.innerHTML='';fb.className='fb';requestAnimationFrame(redraw)}
+ function check(){const v=parse(inp.value);if(isNaN(v)){fb.className='fb';fb.innerHTML='Type a number first (for example 3, 0.25, or pi/2).';return}
+  if(Math.abs(v-cur.ans)<=cur.tol){if(tries>=0){score[s]++;tries=-1}fb.className='fb ok';fb.innerHTML='<b>Correct!</b> '+cur.sol+' Press <em>New problem</em> for another.';prog();sc.textContent=`${Math.min(score[s],NEED)} / ${NEED} correct`}
+  else{if(tries>=0)tries++;fb.className='fb no';fb.innerHTML=tries>=2?'<b>Not yet.</b> Try the Hint, or press <em>Show me how</em>.':'<b>Not yet.</b> Have another go, you are close to the idea.'}}
+ box.querySelector('.ck').onclick=check;inp.addEventListener('keydown',e=>{if(e.key=='Enter')check()});
+ box.querySelector('.ht').onclick=()=>{fb.className='fb';fb.innerHTML='<b>Hint:</b> '+cur.hint};
+ box.querySelector('.sh').onclick=()=>{tries=-1;fb.className='fb';fb.innerHTML='<b>How to solve it:</b> '+cur.sol+' This one does not count, so try a new problem.'};
+ box.querySelector('.nx').onclick=next;sc.textContent=`0 / ${NEED} correct`;next()});
+prog();
+[['se1',e1],['se2',e2],['se3',e3],['se4',e4],['se5',e5],['se6a',e6],['se6f',e6]].forEach(([i,f])=>$(i).addEventListener('input',f));
+const all=()=>{e1();e2();e3();e4();e5();e6();document.querySelectorAll('.prac').forEach(b=>b._redraw&&b._redraw())};
+const ro=new ResizeObserver(all);document.querySelectorAll('.fig').forEach(f=>ro.observe(f));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',all);
+new MutationObserver(all).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+all();
+}
+</script></body></html>

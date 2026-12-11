@@ -1,0 +1,233 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Lesson 1: Signals and LTI systems</title>
+<meta name="claude:search" content="An interactive lesson on signals and linear time-invariant systems. You move sliders to sample and quantize a sine wave, step through a convolution sample by sample, filter a noisy signal with FIR and IIR filters, and drag a pole around the unit circle to see stability. It looks like an illustrated textbook chapter with live plots and a short self-check quiz.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;500;600&display=swap" rel="stylesheet">
+<style>
+/* VOICE: a patient teacher; calm, exact, encouraging.
+   IDEA: a lab notebook beside an oscilloscope bench, one experiment per page.
+   PICTURE: live traces you drive yourself, input in slate, output in red.
+   COLOUR and TYPE: white, ink, red #e3120b accent, slate #2e6f8e, pale #e3ecf0 panels; Source Serif 4 + Inter.
+   LAYOUT: one column of numbered experiments, each = idea, live plot, controls, takeaway. */
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef1);--mut:light-dark(#5b6670,#9fb0ba);--pan:light-dark(#e3ecf0,#18262d);--red:light-dark(#e3120b,#ff5a4f);--sl:light-dark(#2e6f8e,#6fb3d4);--grid:light-dark(#d5dde2,#2a3a42);--ghost:light-dark(#b9c3c9,#4a5b64)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.6 Inter,system-ui,sans-serif;overflow-x:clip}
+.band{padding:clamp(28px,4vw,56px) max(5vw,16px)}
+.wrap{max-width:980px;margin:0 auto}
+h1,h2{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.08;text-wrap:balance;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(24px,3.2vw,32px)}
+p{max-width:68ch;margin:.5em 0}
+.tab{display:inline-block;background:var(--red);color:#fff;font-weight:600;font-size:14px;padding:4px 10px;margin-bottom:14px}
+.road{display:flex;flex-wrap:wrap;gap:8px;margin:18px 0 0;padding:0;list-style:none}
+.road li{border:1px solid var(--grid);padding:6px 12px;font-size:14px;color:var(--mut)}
+.road li.on{border-color:var(--red);color:var(--ink);font-weight:600}
+section.band{border-top:1px solid var(--grid)}
+section:nth-of-type(even){background:var(--pan)}
+.num{color:var(--red);font-family:"Source Serif 4",serif;font-size:20px;display:block}
+.fig{position:relative;height:260px;margin:14px 0;background:var(--bg);border:1px solid var(--grid)}
+.fig.s{height:200px}
+.fig canvas{position:absolute;inset:0;width:100%;height:100%}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:12px 24px;margin:10px 0}
+label{display:block;font-size:14px;color:var(--mut)}
+label b{color:var(--ink);font-weight:600;white-space:nowrap}
+input[type=range]{width:100%;height:32px;accent-color:var(--red)}
+select{font:16px Inter,sans-serif;padding:8px;width:100%;min-height:44px;background:var(--bg);color:var(--ink);border:1px solid var(--grid)}
+.seg{display:flex;flex-wrap:wrap;gap:6px}
+.seg button{font:15px Inter,sans-serif;min-height:40px;padding:6px 14px;border:1px solid var(--grid);background:var(--bg);color:var(--ink);cursor:pointer}
+.seg button.on{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+button:focus-visible,select:focus-visible,input:focus-visible{outline:3px solid var(--sl);outline-offset:2px}
+.read{font-size:15px;padding:10px 14px;border-left:4px solid var(--sl);background:var(--bg);margin:10px 0}
+.read.bad{border-color:var(--red)}
+.key{font-size:15px;margin-top:14px;padding:14px 16px;border:1px solid var(--grid);background:var(--bg)}
+.key strong{color:var(--red)}
+.leg{display:flex;flex-wrap:wrap;gap:14px;font-size:14px;color:var(--mut)}
+.leg i{display:inline-block;width:18px;height:3px;vertical-align:middle;margin-right:6px}
+.two{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.4fr);gap:16px}
+@media(max-width:700px){.two{grid-template-columns:minmax(0,1fr)}}
+.q{margin:16px 0;padding:14px 16px;background:var(--bg);border:1px solid var(--grid)}
+.q p{font-weight:600;margin-top:0}
+.q .seg button{text-align:left}
+.q .fb{font-size:15px;margin-top:8px;min-height:1.4em}
+code,.m{font-family:"Source Serif 4",Georgia,serif;font-style:italic;font-size:1.05em}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style></head><body>
+<header class="band"><div class="wrap">
+<span class="tab">Signal processing in robotics</span>
+<h1>Lesson 1: Signals, and the systems that change them</h1>
+<p>Every topic in your course, filters, the STFT and wavelets, rests on two ideas from this lesson: what a digital signal really is, and how a <em>linear time-invariant (LTI) system</em> turns an input into an output. Each experiment below has a live plot. Move the controls before you read the takeaway; the goal is that you can predict what will happen.</p>
+<ul class="road" aria-label="Course roadmap"><li class="on">1 Signals and LTI systems</li><li>2 FIR and IIR filters</li><li>3 STFT, time and frequency</li><li>4 Wavelets, CWT and DWT</li><li>5 Your MATLAB project</li></ul>
+</div></header>
+
+<section class="band"><div class="wrap">
+<span class="num">Experiment 1</span><h2>Analog vs digital: sampling and quantization</h2>
+<p>An <strong>analog</strong> signal exists at every instant and can take any value. A computer can only store a list of numbers, so we do two things: take a value every <span class="m">T<sub>s</sub> = 1/f<sub>s</sub></span> seconds (<strong>sampling</strong>), and round each value to one of 2<sup>bits</sup> levels (<strong>quantization</strong>). The result is a <strong>digital</strong> signal <span class="m">x[n]</span>.</p>
+<div class="fig"><canvas id="c1"></canvas></div>
+<div class="leg"><span><i style="background:var(--ghost)"></i>analog signal</span><span><i style="background:var(--red)"></i>digital samples</span><span><i style="background:var(--sl)"></i>what the samples look like (connect the dots)</span></div>
+<div class="ctl">
+<label>Signal frequency <b id="v1f"></b><input type="range" id="s1f" min="1" max="20" step="1" value="3"></label>
+<label>Sampling rate f<sub>s</sub> <b id="v1s"></b><input type="range" id="s1s" min="2" max="80" step="1" value="40"></label>
+<label>Quantizer bits <b id="v1b"></b><input type="range" id="s1b" min="1" max="8" step="1" value="8"></label>
+</div>
+<div class="read" id="r1"></div>
+<div class="key">Try this: set the signal to 9 Hz and lower f<sub>s</sub> to 10 Hz. The blue line now looks like a slow 1 Hz wave. That false frequency is <strong>aliasing</strong>. The <strong>sampling theorem</strong> says f<sub>s</sub> must be more than twice the highest frequency in the signal, which is why an analog <em>anti-aliasing filter</em> is placed in front of every A/D converter. In your project the highest component is up to 420 Hz, so think about what f<sub>s</sub> you must pick.</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<span class="num">Experiment 2</span><h2>An LTI system is fully described by its impulse response</h2>
+<p><strong>Linear</strong> means scaling or adding inputs scales or adds the outputs. <strong>Time-invariant</strong> means a delayed input gives the same output, just delayed. Together they give a remarkable result: if you know the system's response to a single unit impulse <span class="m">δ[n]</span>, called the <strong>impulse response</strong> <span class="m">h[n]</span>, you can compute the output for <em>any</em> input with <strong>convolution</strong>:</p>
+<p style="text-align:center;font-size:20px" class="m">y[n] = Σ<sub>k</sub> x[k] · h[n − k]</p>
+<p>In words: flip <span class="m">h</span>, slide it to position <span class="m">n</span>, multiply sample by sample with <span class="m">x</span>, and add. Drag the slider to slide it yourself.</p>
+<div class="ctl">
+<label>Input x[n]<select id="s2x"><option value="imp">Unit impulse δ[n−3]</option><option value="step" selected>Unit step</option><option value="rect">Rectangular pulse</option><option value="noisy">Noisy step</option></select></label>
+<label>System h[n]<select id="s2h"><option value="ma">Moving average, 5 samples</option><option value="exp" selected>Exponential decay, 0.75ⁿ</option><option value="echo">Echo, δ[n] + 0.6δ[n−8]</option></select></label>
+</div>
+<div class="fig s"><canvas id="c2a"></canvas></div>
+<div class="leg"><span><i style="background:var(--sl)"></i>x[k]</span><span><i style="background:var(--red)"></i>h[n−k], flipped and shifted</span></div>
+<label>Slide to output sample n = <b id="v2n"></b><input type="range" id="s2n" min="0" max="39" step="1" value="6"></label>
+<div class="fig s"><canvas id="c2b"></canvas></div>
+<div class="leg"><span><i style="background:var(--red)"></i>y[n] computed so far</span></div>
+<div class="read" id="r2"></div>
+<div class="key">Pick <em>Unit impulse</em> as the input: the output is just <span class="m">h[n]</span> shifted, which is why it is called the impulse response. Then pick <em>Unit step</em>: the output is the <strong>step response</strong>, the second standard test your lecturer uses (MATLAB's <code>impulse</code> and <code>step</code>).</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<span class="num">Experiment 3</span><h2>A system as a filter</h2>
+<p>Convolution in time is multiplication in frequency: <span class="m">Y(f) = H(f) · X(f)</span>. So a system reshapes the spectrum, letting some frequencies through and weakening others. That is all a <strong>filter</strong> is. Below, a slow 5 Hz signal is buried in 50 Hz mains hum and random noise (sampled at 500 Hz). Two classic smoothing systems try to recover it.</p>
+<div class="seg" id="s3t" role="group" aria-label="Filter type"><button data-v="fir" class="on">FIR: moving average</button><button data-v="iir">IIR: exponential smoother</button></div>
+<div class="ctl"><label id="l3">Strength <b id="v3"></b><input type="range" id="s3" min="1" max="40" step="1" value="10"></label></div>
+<div class="two">
+<div><div class="fig"><canvas id="c3f"></canvas></div><div class="leg"><span><i style="background:var(--sl)"></i>|H(f)| magnitude response</span><span><i style="background:var(--red)"></i>the 5 Hz and 50 Hz components</span></div></div>
+<div><div class="fig"><canvas id="c3t"></canvas></div><div class="leg"><span><i style="background:var(--ghost)"></i>noisy input</span><span><i style="background:var(--red)"></i>filtered output</span><span><i style="background:var(--sl)"></i>true 5 Hz signal</span></div></div>
+</div>
+<div class="read" id="r3"></div>
+<div class="key">Set the FIR length to 10: at 500 Hz that window lasts exactly 20 ms, one full period of 50 Hz, so the hum averages to zero and <span class="m">|H|</span> has a zero right at 50 Hz. Notice two other things you will meet again in Lesson 2. The <strong>FIR</strong> filter uses only past inputs, so its impulse response is <em>finite</em>. The <strong>IIR</strong> filter feeds its own output back, <span class="m">y[n] = α·y[n−1] + (1−α)·x[n]</span>, so its impulse response goes on <em>forever</em>. And stronger smoothing makes the output lag behind the true signal: that lag is the <strong>phase response</strong>.</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<span class="num">Experiment 4</span><h2>Poles, the z-plane, and stability</h2>
+<p>The <strong>Z-transform</strong> is the discrete-time cousin of the Laplace transform; <span class="m">z<sup>−1</sup></span> simply means "delay by one sample". A system's transfer function <span class="m">H(z) = B(z)/A(z)</span> has <strong>zeros</strong> (roots of the top) and <strong>poles</strong> (roots of the bottom). The poles decide how the impulse response behaves. Drag the pole (and its mirror twin) with the sliders.</p>
+<div class="two">
+<div><div class="fig" style="height:280px"><canvas id="c4z"></canvas></div></div>
+<div><div class="fig" style="height:280px"><canvas id="c4h"></canvas></div></div>
+</div>
+<div class="ctl">
+<label>Pole radius r <b id="v4r"></b><input type="range" id="s4r" min="0" max="1.15" step="0.01" value="0.85"></label>
+<label>Pole angle θ <b id="v4a"></b><input type="range" id="s4a" min="0" max="180" step="1" value="30"></label>
+</div>
+<div class="read" id="r4"></div>
+<div class="key">The rule: a digital filter is <strong>stable</strong> when every pole lies strictly <strong>inside the unit circle</strong> (r &lt; 1). The pole's angle sets how fast the response oscillates, its radius sets how fast it dies away. An FIR filter has no feedback, so all its poles sit at the origin: <strong>FIR filters are always stable</strong>. IIR filters have poles away from the origin, so you must check them. That one sentence is a likely exam term.</div>
+</div></section>
+
+<section class="band"><div class="wrap">
+<span class="num">Check yourself</span><h2>Four quick questions</h2>
+<p>Answer before scrolling back. Each one tells you whether you are right and why.</p>
+<div id="quiz"></div>
+<p id="score" style="font-weight:600"></p>
+<p>When you are done, tell me in the thread how it went, which experiment felt least clear, and whether you are ready for Lesson 2: FIR and IIR filter design.</p>
+</div></section>
+
+<script>
+{
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);const css=n=>{probe.style.color='var('+n+')';return getComputedStyle(probe).color};
+const $=id=>document.getElementById(id);
+function setup(cv){const r=cv.getBoundingClientRect(),d=devicePixelRatio||1;cv.width=Math.max(1,r.width*d);cv.height=Math.max(1,r.height*d);const g=cv.getContext('2d');g.setTransform(d,0,0,d,0,0);return{g,W:r.width,H:r.height}}
+function axes(cv,o){const {g,W,H}=setup(cv);const L=o.L??40,R=10,T=12,B=o.xl?30:16;const pw=W-L-R,ph=H-T-B;
+ const X=x=>L+(x-o.x0)/(o.x1-o.x0)*pw,Y=y=>T+(o.y1-y)/(o.y1-o.y0)*ph;
+ g.font='12px Inter,sans-serif';g.strokeStyle=css('--grid');g.fillStyle=css('--mut');g.lineWidth=1;
+ (o.yt||[]).forEach(v=>{g.beginPath();g.moveTo(L,Y(v));g.lineTo(W-R,Y(v));g.stroke();g.textAlign='right';g.fillText(v,L-6,Y(v)+4)});
+ (o.xt||[]).forEach(v=>{g.textAlign='center';if(W>420||o.xt.indexOf(v)%2==0)g.fillText(v,X(v),H-B+16)});
+ if(o.xl){g.textAlign='right';g.fillText(o.xl,W-R,H-4)}
+ g.strokeStyle=css('--ink');g.globalAlpha=.5;g.beginPath();g.moveTo(L,Y(Math.max(o.y0,Math.min(o.y1,0))));g.lineTo(W-R,Y(Math.max(o.y0,Math.min(o.y1,0))));g.stroke();g.globalAlpha=1;
+ return{g,X,Y,W,H,L,R,T,B}}
+function line(a,pts,col,w=2){const{g,X,Y}=a;g.strokeStyle=col;g.lineWidth=w;g.beginPath();pts.forEach(([x,y],i)=>i?g.lineTo(X(x),Y(y)):g.moveTo(X(x),Y(y)));g.stroke()}
+function stems(a,pts,col,r=3){const{g,X,Y}=a;g.strokeStyle=col;g.fillStyle=col;g.lineWidth=1.5;pts.forEach(([x,y])=>{g.beginPath();g.moveTo(X(x),Y(0));g.lineTo(X(x),Y(y));g.stroke();g.beginPath();g.arc(X(x),Y(y),r,0,7);g.fill()})}
+const range=(a,b,n)=>Array.from({length:n},(_,i)=>a+(b-a)*i/(n-1));
+
+/* Experiment 1 */
+function d1(){const f=+$('s1f').value,fs=+$('s1s').value,b=+$('s1b').value;$('v1f').textContent=f+' Hz';$('v1s').textContent=fs+' Hz';$('v1b').textContent=b+' bits ('+(2**b)+' levels)';
+ const a=axes($('c1'),{x0:0,x1:1,y0:-1.2,y1:1.2,yt:[-1,0,1],xt:[0,.25,.5,.75,1],xl:'time (s)'});
+ line(a,range(0,1,800).map(t=>[t,Math.sin(2*Math.PI*f*t)]),css('--ghost'),1.5);
+ const lv=2**b,q=v=>lv<2?Math.sign(v):Math.round((v+1)/2*(lv-1))/(lv-1)*2-1;
+ const s=[];for(let n=0;n/fs<=1;n++){const t=n/fs;s.push([t,q(Math.sin(2*Math.PI*f*t))])}
+ line(a,s,css('--sl'),2);stems(a,s,css('--red'),fs>50?2:3);
+ const al=Math.abs(f-fs*Math.round(f/fs)),ok=fs>2*f,r=$('r1');r.className='read'+(ok?'':' bad');
+ r.innerHTML=ok?`f<sub>s</sub> = ${fs} Hz is more than 2 × ${f} = ${2*f} Hz, so the samples capture the ${f} Hz wave correctly. Quantization step: ${(2/(lv-1)).toFixed(3)}.`:`Aliasing! f<sub>s</sub> = ${fs} Hz is not above 2 × ${f} = ${2*f} Hz. The samples are indistinguishable from a <b>${al} Hz</b> wave${al==0?' (a flat line)':''}.`}
+['s1f','s1s','s1b'].forEach(i=>$(i).addEventListener('input',d1));
+
+/* Experiment 2 */
+const N2=40;
+function sig2(t){const x=Array(N2).fill(0);for(let n=0;n<N2;n++){if(t=='imp')x[n]=n==3?1:0;if(t=='step')x[n]=n>=3?1:0;if(t=='rect')x[n]=n>=3&&n<13?1:0;if(t=='noisy')x[n]=(n>=3?1:0)+0.35*Math.sin(n*12.9898)*Math.cos(n*4.1414)}return x}
+function h2(t){const h=Array(N2).fill(0);for(let n=0;n<N2;n++){if(t=='ma')h[n]=n<5?.2:0;if(t=='exp')h[n]=.25*.75**n;if(t=='echo')h[n]=n==0?1:n==8?.6:0}return h}
+function d2(){const x=sig2($('s2x').value),h=h2($('s2h').value),n0=+$('s2n').value;$('v2n').textContent=n0;
+ const y=x.map((_,n)=>{let s=0;for(let k=0;k<=n;k++)s+=x[k]*h[n-k];return s});
+ const hm=Math.max(...h),xm=Math.max(1.4,...x.map(Math.abs));
+ const a=axes($('c2a'),{x0:-1,x1:N2,y0:-.6,y1:xm,yt:[0,1],xt:[0,10,20,30],xl:'k'});
+ stems(a,x.map((v,k)=>[k,v]),css('--sl'),2.5);
+ const fl=[];for(let k=0;k<=n0;k++)if(h[n0-k]!==0)fl.push([k,h[n0-k]/hm]);
+
+ const{g}=a;
+ g.save();g.translate(4,0);stems(a,fl,css('--red'),2.5);g.restore();
+ const ym=Math.max(1.2,...y.map(Math.abs))*1.1;
+ const b=axes($('c2b'),{x0:-1,x1:N2,y0:Math.min(0,...y)*1.1-.1,y1:ym,yt:[0,1],xt:[0,10,20,30],xl:'n'});
+ stems(b,y.slice(0,n0+1).map((v,n)=>[n,v]),css('--red'),2.5);
+ b.g.strokeStyle=css('--ink');b.g.beginPath();b.g.arc(b.X(n0),b.Y(y[n0]),7,0,7);b.g.stroke();
+ const terms=[];for(let k=0;k<=n0;k++)if(x[k]&&h[n0-k])terms.push(k);
+ $('r2').innerHTML=`At n = ${n0}: ${terms.length} pair${terms.length==1?'':'s'} of samples overlap, and their products add up to <b>y[${n0}] = ${y[n0].toFixed(3)}</b>. (Red stems are drawn scaled so you can see their shape; the arithmetic uses the true values.)`}
+['s2x','s2h','s2n'].forEach(i=>$(i).addEventListener('input',d2));
+
+/* Experiment 3 */
+const fs3=500,N3=500;let t3='fir';
+const sig=[],clean=[];{let s=7;const rnd=()=>{s=(s*16807)%2147483647;return s/2147483647};for(let n=0;n<N3;n++){const t=n/fs3;clean[n]=Math.sin(2*Math.PI*5*t);const g=Math.sqrt(-2*Math.log(rnd()+1e-9))*Math.cos(2*Math.PI*rnd());sig[n]=clean[n]+.6*Math.sin(2*Math.PI*50*t)+.25*g}}
+function H3(f,v){const w=2*Math.PI*f/fs3;if(t3=='fir'){let re=0,im=0;for(let k=0;k<v;k++){re+=Math.cos(w*k)/v;im-=Math.sin(w*k)/v}return Math.hypot(re,im)}const a=v;const re=1-a*Math.cos(w),im=a*Math.sin(w);return(1-a)/Math.hypot(re,im)}
+function d3(){const raw=+$('s3').value;let v,txt;if(t3=='fir'){v=raw;txt=v+' samples'}else{v=Math.min(.98,raw/41);txt='α = '+v.toFixed(2)}$('v3').textContent=txt;$('l3').firstChild.textContent=t3=='fir'?'Window length ':'Feedback α ';
+ const fa=axes($('c3f'),{x0:0,x1:100,y0:0,y1:1.05,yt:[0,.5,1],xt:[0,25,50,75,100],xl:'frequency (Hz)',L:34});
+ line(fa,range(0,100,400).map(f=>[f,H3(f,v)]),css('--sl'),2.5);
+ [5,50].forEach(f=>{const h=H3(f,v);stems(fa,[[f,h]],css('--red'),4);fa.g.fillStyle=css('--ink');fa.g.textAlign='left';fa.g.fillText(f+' Hz: '+h.toFixed(2),fa.X(f)+6,Math.max(fa.T+12,fa.Y(h)-6))});
+ const y=[];for(let n=0;n<N3;n++){if(t3=='fir'){let s=0;for(let k=0;k<v;k++)s+=sig[Math.max(0,n-k)];y[n]=s/v}else y[n]=v*(n?y[n-1]:sig[0])+(1-v)*sig[n]}
+ const ta=axes($('c3t'),{x0:0,x1:.6,y0:-2.2,y1:2.2,yt:[-2,-1,0,1,2],xt:[0,.2,.4,.6],xl:'time (s)',L:30});
+ const show=Math.round(.6*fs3);
+ line(ta,sig.slice(0,show).map((s,n)=>[n/fs3,s]),css('--ghost'),1);line(ta,clean.slice(0,show).map((s,n)=>[n/fs3,s]),css('--sl'),1.5);line(ta,y.slice(0,show).map((s,n)=>[n/fs3,s]),css('--red'),2.2);
+ let e=0;for(let n=100;n<N3;n++)e+=(y[n]-clean[n])**2;const rms=Math.sqrt(e/(N3-100));
+ const delay=t3=='fir'?(v-1)/2/fs3*1000:(v/(1-v))/fs3*1000;
+ $('r3').innerHTML=`5 Hz passes with gain <b>${H3(5,v).toFixed(2)}</b>, 50 Hz hum is cut to <b>${H3(50,v).toFixed(2)}</b>. The output lags by about <b>${delay.toFixed(1)} ms</b>. Error vs the true signal (RMS): <b>${rms.toFixed(2)}</b>.`}
+$('s3').addEventListener('input',d3);
+$('s3t').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;t3=b.dataset.v;[...$('s3t').children].forEach(c=>c.classList.toggle('on',c==b));$('s3').value=t3=='fir'?10:33;d3()});
+
+/* Experiment 4 */
+function d4(){const r=+$('s4r').value,th=+$('s4a').value*Math.PI/180;$('v4r').textContent=r.toFixed(2);$('v4a').textContent=$('s4a').value+'°';
+ const cv=$('c4z'),{g,W,H}=setup(cv);const R=Math.min(W,H)/2-34,cx=W/2,cy=H/2;
+ g.strokeStyle=css('--grid');g.lineWidth=1;g.beginPath();g.moveTo(10,cy);g.lineTo(W-10,cy);g.moveTo(cx,10);g.lineTo(cx,H-10);g.stroke();
+ g.fillStyle=css('--sl');g.globalAlpha=.1;g.beginPath();g.arc(cx,cy,R,0,7);g.fill();g.globalAlpha=1;
+ g.strokeStyle=css('--sl');g.lineWidth=2;g.beginPath();g.arc(cx,cy,R,0,7);g.stroke();
+ g.fillStyle=css('--mut');g.font='12px Inter,sans-serif';g.textAlign='left';g.fillText('unit circle',cx+R*.72+6,cy-R*.72-4);g.fillText('Re',W-26,cy-6);g.fillText('Im',cx+6,18);
+ const st=r<1,col=st?css('--ink'):css('--red');g.strokeStyle=col;g.lineWidth=3;
+ [th,-th].forEach(a=>{const px=cx+R*r*Math.cos(a),py=cy-R*r*Math.sin(a);g.beginPath();g.moveTo(px-7,py-7);g.lineTo(px+7,py+7);g.moveTo(px+7,py-7);g.lineTo(px-7,py+7);g.stroke()});
+ g.fillStyle=col;g.textAlign='center';g.fillText('poles ×',cx,H-8);
+ const h=[];for(let n=0;n<40;n++)h.push([n,r**n*Math.cos(th*n)]);const m=Math.max(1.05,...h.map(p=>Math.abs(p[1])));const lim=Math.min(m,8);
+ const a=axes($('c4h'),{x0:-1,x1:40,y0:-lim,y1:lim,yt:[-1,0,1],xt:[0,10,20,30],xl:'n',L:34});
+ stems(a,h.map(([n,v])=>[n,Math.max(-lim,Math.min(lim,v))]),st?css('--sl'):css('--red'),2.5);
+ a.g.fillStyle=css('--mut');a.g.textAlign='left';a.g.textAlign='right';a.g.fillText('impulse response h[n]',a.W-a.R-4,a.T+12);
+ const el=$('r4');el.className='read'+(st?'':' bad');
+ el.innerHTML=r<1?`Stable: |pole| = ${r.toFixed(2)} &lt; 1, so the response dies away${th>0?`, oscillating about once every ${(2*Math.PI/th).toFixed(1)} samples`:' without oscillating'}.`:r==1?`On the edge (marginally stable): |pole| = 1, the response never decays.`:`Unstable: |pole| = ${r.toFixed(2)} &gt; 1, so the response grows without limit. A filter like this is useless.`}
+['s4r','s4a'].forEach(i=>$(i).addEventListener('input',d4));
+
+/* Quiz */
+const Q=[
+ ['You sample a 300 Hz tone at 500 Hz. What do you see in the samples?',['A 300 Hz tone','A 200 Hz tone','A 500 Hz tone','Nothing at all'],1,'500 Hz is less than 2 × 300 = 600 Hz, so the tone aliases to |300 − 500| = 200 Hz.'],
+ ['Why is the impulse response enough to describe an LTI system?',['Because every input is a sum of scaled, shifted impulses, and linearity plus time-invariance let us add up the shifted responses','Because real systems only ever receive impulses','Because the impulse response equals the step response','It is not enough; you also need the input'],0,'Exactly: x[n] = Σ x[k]δ[n−k], so y[n] = Σ x[k]h[n−k]. That is convolution.'],
+ ['Convolution in the time domain corresponds to what in the frequency domain?',['Addition of spectra','Multiplication of spectra','Division of spectra','Nothing simple'],1,'Y(f) = H(f)·X(f). Filtering means shaping X with H.'],
+ ['An IIR filter has a pole at z = 1.05. What happens?',['It is stable but slow','It is unstable, the output grows without limit','It becomes an FIR filter','Nothing, poles do not matter'],1,'Any pole outside the unit circle makes a digital filter unstable.']];
+let got=0;$('quiz').innerHTML=Q.map((q,i)=>`<div class="q"><p>${i+1}. ${q[0]}</p><div class="seg" data-q="${i}">${q[1].map((o,j)=>`<button data-j="${j}">${o}</button>`).join('')}</div><div class="fb" id="fb${i}"></div></div>`).join('');
+const done=new Set();
+$('quiz').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const s=b.parentElement,i=+s.dataset.q,q=Q[i],ok=+b.dataset.j==q[2];[...s.children].forEach(c=>c.classList.remove('on'));b.classList.add('on');
+ $('fb'+i).innerHTML=(ok?'<b style="color:var(--sl)">Correct.</b> ':'<b style="color:var(--red)">Not quite.</b> ')+(ok?q[3]:'Have another look at the experiment and try again.');
+ if(ok&&!done.has(i)){done.add(i);got++}$('score').textContent=`Score: ${got} of ${Q.length}`+(got==Q.length?'. Excellent, you are ready for Lesson 2.':'')});
+
+const all=()=>{d1();d2();d3();d4()};
+const ro=new ResizeObserver(all);document.querySelectorAll('.fig').forEach(f=>ro.observe(f));
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',all);
+new MutationObserver(all).observe(document.documentElement,{attributes:true,attributeFilter:['data-theme']});
+all();
+}
+</script></body></html>
