@@ -1,0 +1,299 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[margin=2.3cm]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern,amsmath,amssymb,graphicx,booktabs,float,caption,subcaption,xcolor,listings,hyperref,siunitx,enumitem}
+\hypersetup{colorlinks,linkcolor=blue!50!black,urlcolor=blue!50!black}
+\captionsetup{font=small,labelfont=bf}
+\graphicspath{{../figures/}}
+\lstset{language=Matlab,basicstyle=\ttfamily\scriptsize,breaklines=true,numbers=left,numberstyle=\tiny\color{gray},
+  commentstyle=\color{green!40!black},keywordstyle=\color{blue!70!black},stringstyle=\color{purple},frame=single,
+  columns=fullflexible,showstringspaces=false}
+\newcommand{\fig}[3][0.92]{\begin{figure}[H]\centering\includegraphics[width=#1\textwidth]{#2}\caption{#3}\end{figure}}
+
+\begin{document}
+\begin{titlepage}
+\centering
+{\large BIALYSTOK UNIVERSITY OF TECHNOLOGY\\ FACULTY OF MECHANICAL ENGINEERING\par}
+\vspace{4cm}
+{\Large Project report in the subject\par}
+\vspace{0.4cm}
+{\LARGE\bfseries Signal Processing Systems in Robotics\par}
+\vspace{0.8cm}
+{\large Generation, time--frequency analysis and filtering of a multi-tone signal:\\ STFT, elliptic, FIR, IIR (Yule--Walker) and DWT filtering\par}
+\vfill
+{\large Student: \rule{6cm}{0.4pt}\\[0.4cm] Group: \rule{3cm}{0.4pt}\par}
+\vspace{2cm}
+{\large Białystok 2026\par}
+\end{titlepage}
+
+\tableofcontents
+\newpage
+
+\section{Aim of the project}
+The aim of the project is to generate a signal composed of six sinusoidal components, add random noise to it and then
+(i) analyse it in the time, frequency and time--frequency domain (FFT, STFT),
+(ii) design and compare an elliptic band-stop filter, two FIR low-pass filters (\texttt{fir1}, \texttt{firpm}) and an IIR low-pass filter (\texttt{yulewalk}), and
+(iii) remove the noise with the Discrete Wavelet Transform (DWT).
+All computations were written as one MATLAB script, \texttt{project2026.m} (Appendix~\ref{app:code}), split into sections (\texttt{\%\%}) so that each task can be run separately.
+
+\section{Part I -- Signal generation}
+\subsection{Signal parameters}
+The signal has the form given in the task:
+\begin{multline}
+X_{11}(t)=A_1\sin(2\pi F_1t)+A_2\cos(2\pi F_2t)+A_3\sin(2\pi F_3t)\\+A_4\sin(2\pi F_4t)+A_5\sin(2\pi F_5t)+A_6\sin(2\pi F_6t).
+\end{multline}
+The third frequency set of the task was chosen. The amplitudes were drawn once with
+\lstinline|Amplituda = round(abs(randn(6,1)*1.3)+1.1,1)|, saved with \lstinline|save('Amplituda.mat','Amplituda')|
+and afterwards always read with \lstinline|load|, so that every run of the script uses the same values (Table~\ref{tab:par}).
+
+\begin{table}[H]\centering\caption{Parameters of the signal components.}\label{tab:par}
+\begin{tabular}{lcccccc}\toprule
+ Component & 1 & 2 & 3 & 4 & 5 & 6\\\midrule
+ $F_i$ [Hz] & 100 & 150 & 210 & 270 & 320 & 390\\
+ $A_i$ & 1.6 & 1.8 & 1.6 & 2.6 & 1.2 & 1.9\\
+ function & sin & cos & sin & sin & sin & sin\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Choice of the sampling rate}
+According to the sampling (Nyquist--Shannon) theorem the sampling frequency must be more than twice the highest frequency in the signal: $F_s>2\cdot 390=780$~Hz.
+$F_s=1000$~Hz was chosen (Nyquist frequency $F_s/2=500$~Hz, a safety margin of 110~Hz above $F_6$).
+$L=1500$ samples were taken, i.e.\ a record of $1.5$~s. The FFT frequency resolution is therefore $\Delta f=F_s/L=0.67$~Hz, and every component
+falls exactly on an FFT bin (each $F_i$ is a multiple of $\Delta f$), so there is no spectral leakage in the FFT of $X_{11}$.
+
+\subsection{Noisy signal}
+The disturbance is white Gaussian noise: $X_{12}(t)=X_{11}(t)+1.2\cdot\texttt{randn(size(t))}$.
+The noise has zero mean and standard deviation $\sigma=1.2$ (measured: 1.21), while the RMS value of $X_{11}$ is 3.18.
+The signal-to-noise ratio is
+\begin{equation}
+\mathrm{SNR}=10\log_{10}\frac{\sum X_{11}^2}{\sum (X_{12}-X_{11})^2}\approx \SI{8.4}{dB}.
+\end{equation}
+(The noise is random, so the numbers change slightly from run to run; \lstinline|rng(1)| makes them repeatable.)
+
+\fig{fig01_time}{Time course of (a) the original signal $X_{11}(t)$ and (b) the noisy signal $X_{12}(t)$; first 100~ms shown.}
+\textbf{Description of Fig.~1.} The original signal is a deterministic sum of sinusoids; it looks irregular because six components with
+different frequencies interfere, but its shape repeats every 0.1~s (the greatest common divisor of the frequencies is 10~Hz).
+In the noisy signal random spikes are superimposed on every sample; the periodic structure is hard to recognise by eye,
+which shows that the time domain alone is not enough to analyse such a signal.
+
+\subsection{Frequency spectrum}
+The single-sided amplitude spectrum was computed with the FFT:
+\lstinline|Y=fft(x); P2=abs(Y/L); P1=P2(1:L/2+1); P1(2:end-1)=2*P1(2:end-1);|
+(the division by $L$ and the doubling of all bins except DC and Nyquist make the peak height equal to the amplitude $A_i$).
+\fig{fig02_spectrum}{Single-sided amplitude spectrum of (a) $X_{11}$ and (b) $X_{12}$.}
+\textbf{Description of Fig.~2.} The spectrum of $X_{11}$ contains exactly six lines at 100, 150, 210, 270, 320 and 390~Hz with heights
+equal to the amplitudes (1.6, 1.8, 1.6, 2.6, 1.2, 1.9). The fact that $A_2$ multiplies a cosine does not matter for the amplitude
+spectrum (only the phase changes). In the spectrum of $X_{12}$ the same six lines are still clearly visible (measured heights 1.54--2.72),
+but the whole band 0--500~Hz is covered with a random ``noise floor'' (mean level 0.056). White noise has a flat power spectrum,
+so its power is spread over all 751 frequency bins, while the power of each sinusoid is concentrated in one bin --
+this is why the components are easy to find in the spectrum although they are hidden in the time course.
+The noise slightly changes the peak heights (by a few per cent) because noise in the same bin adds to the sinusoid with a random phase.
+
+\subsection{Time--frequency analysis (STFT)}
+The STFT divides the signal into short overlapping segments, multiplies each by a window $w[n]$ and computes the FFT of each segment:
+\begin{equation}
+X(m,k)=\sum_{n} x[n]\,w[n-mR]\,e^{-j2\pi kn/N}.
+\end{equation}
+The spectrogram $|X(m,k)|$ is a function of time and frequency. It was computed with
+\lstinline|spectrogram(x, w, round(0.75*N), max(512,N), Fs, 'yaxis')| for three window types (rectangular, Hann, Hamming) and three
+window lengths $N=32,128,512$ samples (32, 128, 512~ms), with 75~\% overlap. The frequency resolution of a window of length $N$ is approximately
+$\Delta f\approx F_s/N$ = 31.2, 7.8 and 2.0~Hz, while its time resolution is $N/F_s$.
+
+\fig[0.85]{fig03_stft_X11.png}{Spectrograms of the original signal $X_{11}$ (colour scale: 60~dB range). Rows: window type, columns: window length.}
+\fig[0.85]{fig04_stft_X12.png}{Spectrograms of the noisy signal $X_{12}$.}
+\fig[0.85]{fig05_windows}{(a) Shapes of the rectangular, Hann and Hamming windows ($N=64$); (b) their spectra: main-lobe width and side-lobe level.}
+
+\textbf{Description of Figs.~3--5.}
+\begin{itemize}[leftmargin=*]
+\item \emph{Window length.} With $N=32$ the frequency resolution (31~Hz) is too coarse: neighbouring components (e.g.\ 100 and 150~Hz, 270 and 320~Hz)
+merge into wide bands. With $N=128$ (7.8~Hz) all six components are resolved as separate horizontal lines. With $N=512$ the lines are very
+thin (2~Hz) but the time axis has only a few columns -- the time resolution is poor. This is the uncertainty principle of the STFT:
+$\Delta t\cdot\Delta f\geq$ const; better frequency resolution always means worse time resolution. Because our components are stationary
+(they last the whole 1.5~s) long windows are preferable here; for a signal whose frequencies change quickly a short window would be needed.
+\item \emph{Window type.} The rectangular window has the narrowest main lobe but very high side lobes ($-13$~dB, Fig.~5b). Energy of strong
+components ``leaks'' to other frequencies, which is visible as a raised background and stripes between the lines. Hann ($-31$~dB) and Hamming
+($-43$~dB) windows reduce leakage, so the background between the lines is darker and cleaner; the price is a main lobe about twice as wide,
+so lines are slightly thicker (visible for $N=32$, where Hann/Hamming blur the components even more).
+\item \emph{Noise.} For $X_{12}$ the noise appears as a random speckle covering the whole time--frequency plane. Longer windows average more
+samples, so the six lines stand out more clearly against the noise (the line energy grows with $N$, while the noise energy per bin does not).
+With $N=32$ the noisy spectrogram is almost unreadable.
+\end{itemize}
+
+\section{Part II -- Filtering with FIR and IIR filters}
+\subsection{Design specification}
+Two tasks were defined: (a) for $X_{11}$, an \emph{elliptic band-stop} filter that passes $F_1,F_2,F_5,F_6$ and blocks $F_3=210$ and $F_4=270$~Hz;
+(b) for $X_{12}$, \emph{low-pass} FIR and IIR filters that pass $F_1,F_2,F_3$ ($\le$210~Hz) and suppress all components above $F_3$ (270, 320, 390~Hz).
+The common requirements are: pass-band ripple $R_p=1$~dB and stop-band attenuation $R_s=40$~dB.
+The transition bands were placed in the middle of the gaps between components (Table~\ref{tab:spec}).
+
+\begin{table}[H]\centering\caption{Filter specifications.}\label{tab:spec}
+\begin{tabular}{lll}\toprule
+Filter & pass band & stop band\\\midrule
+Elliptic band-stop & 0--160 Hz and 310--500 Hz & 195--285 Hz\\
+FIR / IIR low-pass & 0--220 Hz & 260--500 Hz\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{Elliptic band-stop filter}
+The lowest order meeting the specification was found with \texttt{ellipord}, then the filter was designed with \texttt{ellip}:
+\begin{lstlisting}[numbers=none]
+Wp=[160 310]/(Fs/2); Ws=[195 285]/(Fs/2); Rp=1; Rs=40;
+[n,Wn] = ellipord(Wp,Ws,Rp,Rs);        % n = 4
+[b,a]  = ellip(n,Rp,Rs,Wn,'stop');      % band-stop -> order 2n = 8
+y = filtfilt(b,a,X11);                  % zero-phase filtering
+\end{lstlisting}
+\texttt{ellipord} returned $n=4$; a band-stop filter built from a prototype of order $n$ has order $2n=8$. The transfer function is
+\begin{align}
+H_{BS}(z)&=\frac{B(z)}{A(z)},\nonumber\\
+B(z)&=0.294-0.147z^{-1}+1.093z^{-2}-0.414z^{-3}+1.602z^{-4}\nonumber\\&\quad-0.414z^{-5}+1.093z^{-6}-0.147z^{-7}+0.294z^{-8},\nonumber\\
+A(z)&=1-0.360z^{-1}+1.554z^{-2}-0.492z^{-3}+1.537z^{-4}\nonumber\\&\quad-0.309z^{-5}+0.597z^{-6}-0.096z^{-7}+0.222z^{-8}.
+\end{align}
+\fig{fig06_bs_resp}{Elliptic band-stop filter: amplitude response (linear and dB) and phase response. Dotted lines: $F_1\dots F_6$.}
+\fig{fig07_bs_filter}{Band-stop filtering of $X_{11}$: time course and amplitude spectrum before (grey) and after (blue) filtration.}
+\textbf{Description of Figs.~6--7.} The amplitude response is flat (ripple $\le 1$~dB) in both pass bands and falls below $-40$~dB in the stop band.
+At the component frequencies the gains are: $-0.06$, $-0.96$, $-42.8$, $-42.4$, $-0.59$, $-0.09$~dB, i.e.\ components 3 and 4 are attenuated
+about 135 times while the others are practically unchanged. The equiripple behaviour (ripples in both pass and stop band) is typical for elliptic filters --
+this is what makes them reach the required steepness with the lowest order: for the same specification a Butterworth filter would need order 24 and a
+Chebyshev~I filter order 12 (computed with \texttt{buttord}, \texttt{cheb1ord}). The phase is strongly non-linear near the band edges, therefore the
+signal was filtered with \texttt{filtfilt} (forward and backward), which gives zero phase shift. In Fig.~7 the lines at 210 and 270~Hz disappeared from the spectrum;
+the SNR of the output with respect to the ideal signal (only $F_1,F_2,F_5,F_6$) is 18.5~dB (the residual error comes mostly from the filter start-up transient and the 1~dB ripple).
+
+\paragraph{Influence of $R_p$ and $R_s$.} Table~\ref{tab:ord} shows the band-stop order returned by \texttt{ellipord} for other values of the parameters.
+Higher required attenuation $R_s$ and smaller allowed ripple $R_p$ both increase the order (more coefficients, more computation, longer transient,
+higher sensitivity to coefficient rounding).
+\begin{table}[H]\centering\caption{Order of the elliptic band-stop filter as a function of $R_p$ and $R_s$.}\label{tab:ord}
+\begin{tabular}{c|cccc}\toprule
+$R_p$ [dB] $\backslash$ $R_s$ [dB] & 20 & 40 & 60 & 80\\\midrule
+0.1 & 8 & 10 & 12 & 16\\
+0.5 & 6 & 10 & 12 & 14\\
+1 & 6 & \textbf{8} & 12 & 14\\
+3 & 6 & 8 & 10 & 14\\\bottomrule
+\end{tabular}\end{table}
+
+\subsection{FIR low-pass filters}
+\paragraph{Window method (\texttt{fir1}).} The ideal low-pass impulse response $h_d[n]=\frac{\sin(\omega_c n)}{\pi n}$ is infinite; \texttt{fir1}
+truncates it to $N+1$ samples and multiplies it by a window (Hamming by default):
+\lstinline|b1 = fir1(80, 240/(Fs/2), 'low', hamming(81));| (cut-off 240~Hz, in the middle of 210 and 270~Hz).
+The order $N=80$ was chosen from the rule for the Hamming window $\Delta f\approx 3.3F_s/N$: for a transition band of about 40--60~Hz, $N\ge 55$--$80$.
+\paragraph{Equiripple method (\texttt{firpm}).} The Parks--McClellan algorithm minimises the maximum error (Chebyshev criterion), so the error is spread evenly
+(equal ripples). The minimal order was estimated with \texttt{firpmord}:
+\begin{lstlisting}[numbers=none]
+dev = [(10^(Rp/20)-1)/(10^(Rp/20)+1)  10^(-Rs/20)];   % allowed deviations
+[N,fo,ao,w] = firpmord([220 260],[1 0],dev,Fs);      % N = 37
+b_pm = firpm(N,fo,ao,w);
+\end{lstlisting}
+Both FIR filters have only a numerator: $H(z)=\sum_{k=0}^{N}b_kz^{-k}$ (all poles at $z=0$, always stable). The coefficient vectors
+are symmetric ($b_k=b_{N-k}$), which gives an exactly linear phase and a constant group delay of $N/2$ samples (40~ms for \texttt{fir1}, 18.5~ms for \texttt{firpm}).
+
+\fig{fig08_fir1_resp}{FIR low-pass filter designed with \texttt{fir1} ($N=80$, Hamming window): amplitude (linear, dB) and phase.}
+\fig{fig09_firpm_resp}{FIR low-pass filter designed with \texttt{firpm} ($N=37$): amplitude (linear, dB) and phase.}
+
+\subsection{IIR low-pass filter (Yule--Walker)}
+\texttt{yulewalk} designs a recursive filter whose amplitude response fits a given piecewise-linear shape in the least-squares sense
+(modified Yule--Walker equations for the denominator, then a fit of the numerator):
+\lstinline|[b,a] = yulewalk(10, [0 220 260 500]/500, [1 1 0 0]);|
+The transfer function of the designed 10th-order filter is
+\begin{align}
+H_{YW}(z)&=\frac{B(z)}{A(z)},\nonumber\\
+B(z)&=0.038+0.126z^{-1}+0.256z^{-2}+0.370z^{-3}+0.412z^{-4}+0.376z^{-5}\nonumber\\&\quad+0.281z^{-6}+0.172z^{-7}+0.081z^{-8}+0.024z^{-9}+0.005z^{-10},\nonumber\\
+A(z)&=1-1.308z^{-1}+3.035z^{-2}-2.739z^{-3}+3.159z^{-4}-1.978z^{-5}\nonumber\\&\quad+1.351z^{-6}-0.547z^{-7}+0.205z^{-8}-0.042z^{-9}+0.005z^{-10}.
+\end{align}
+All poles lie inside the unit circle (Fig.~16), so the filter is stable. Unlike the FIR filters, the coefficients are not symmetric and the phase is non-linear.
+\fig{fig10_yw_resp}{IIR low-pass filter designed with \texttt{yulewalk} (order 10): amplitude (linear, dB) and phase.}
+
+\subsection{Comparison of the low-pass filters}
+\fig{fig11_lp_compare}{Comparison of the three low-pass filters: amplitude response in dB and group delay.}
+\begin{table}[H]\centering\caption{Gain of the low-pass filters at the component frequencies [dB] and quality of filtration.}\label{tab:lp}
+\begin{tabular}{lccc|ccc|c}\toprule
+Filter (order) & 100 & 150 & 210 & 270 & 320 & 390 & SNR$_{out}$ [dB]\\\midrule
+\texttt{fir1} (80) & 0.00 & 0.00 & 0.01 & $-59.7$ & $-74.2$ & $-60.6$ & 8.0\\
+\texttt{firpm} (37) & 0.45 & 0.38 & 0.44 & $-41.6$ & $-64.2$ & $-44.6$ & 8.1\\
+\texttt{yulewalk} (10) & 0.09 & 0.25 & 0.62 & $-23.4$ & $-49.9$ & $-56.7$ & 7.2\\\bottomrule
+\end{tabular}\end{table}
+SNR$_{out}$ is measured with respect to the \emph{ideal} output (components $F_1,F_2,F_3$ without noise, delayed by the filter delay);
+for the unfiltered $X_{12}$ the same measure gives $-2.6$~dB.
+
+\fig{fig12_fir1_filter}{Filtering of $X_{12}$ with the \texttt{fir1} filter: time course and spectrum before (grey) and after (blue).}
+\fig{fig13_firpm_filter}{Filtering of $X_{12}$ with the \texttt{firpm} filter.}
+\fig{fig14_yw_filter}{Filtering of $X_{12}$ with the Yule--Walker IIR filter.}
+\fig{fig15_impulse}{Impulse responses $h[n]$ of the \texttt{fir1}, \texttt{firpm} and Yule--Walker filters (first 100 samples).}
+\fig[0.85]{fig16_pz}{Pole--zero plots of the IIR filters: elliptic band-stop (left) and Yule--Walker low-pass (right).}
+
+\textbf{Description of Figs.~8--15.}
+\begin{itemize}[leftmargin=*]
+\item All three filters keep the 100, 150 and 210~Hz lines and remove the 320 and 390~Hz lines (Figs.~12--14). In the spectra after filtration the noise floor above
+about 250~Hz is also removed -- the low-pass filter removes roughly half of the noise power. The noise inside the pass band (0--220~Hz) cannot be removed by any
+frequency-selective filter, because it occupies the same frequencies as the useful signal. That is why the output SNR is limited to about 8~dB for all filters.
+\item \texttt{fir1} ($N=80$) has the flattest pass band and the highest stop-band attenuation ($\approx-55$~dB, side lobes of the Hamming window), but needs 81 coefficients
+and has the longest delay (40~ms). \texttt{firpm} reaches the specification with less than half of the order ($N=37$) because it distributes the error optimally;
+its ripples are visible in both bands ($\pm0.45$~dB and exactly $-40$~dB).
+\item The Yule--Walker IIR filter needs only order 10 (21 coefficients) and has a small delay (2--10~ms in the pass band, Fig.~11), but its transition band is less sharp:
+at 270~Hz it attenuates only 23~dB, so a small residue of $F_4$ remains visible in Fig.~14. Its phase is non-linear (group delay changes with frequency),
+which slightly distorts the waveform. Increasing the order improves the fit (attenuation at 270~Hz: order 6 $\to -13.8$~dB, 8 $\to -19.0$, 10 $\to -23.4$, 14 $\to -31.0$,
+20 $\to -53.3$~dB), but the poles move closer to the unit circle (max $|p|=0.86$ for order 10, $0.99$ for order 20) and the filter becomes more sensitive.
+\item Impulse responses (Fig.~15): the FIR responses are finite (81 and 38 samples) and symmetric -- this is the reason for linear phase.
+The IIR response is infinite (it decays exponentially but never reaches exactly zero) and asymmetric; most of its energy is in the first $\approx$30 samples.
+\end{itemize}
+
+\section{Part III -- Filtering with the Discrete Wavelet Transform}
+\subsection{Procedure}
+The DWT splits the signal with a pair of filters (low-pass $\to$ approximation $a$, high-pass $\to$ detail $d$) followed by downsampling by 2;
+the approximation is split again on the next level. For $F_s=1000$~Hz level $k$ details cover the band $F_s/2^{k+1}$--$F_s/2^{k}$
+(d1: 250--500~Hz, d2: 125--250, d3: 62.5--125, d4: 31--62.5, d5: 15.6--31~Hz, a5: 0--15.6~Hz). Denoising consists of three steps:
+\begin{enumerate}
+\item decomposition: \lstinline|[C,L] = wavedec(X12, lev, wname);|
+\item thresholding of the detail coefficients (soft: $\hat d=\mathrm{sign}(d)\max(|d|-\lambda,0)$): \lstinline|wthresh(d,'s',thr)|;
+\item reconstruction: \lstinline|Xd = waverec(Cd, L, wname);|
+\end{enumerate}
+The idea is that the useful signal is represented by a few large coefficients, while white noise gives many small coefficients spread over all levels.
+
+\subsection{Results}
+\textbf{(a) Standard approach.} First the textbook settings were tried: wavelet \texttt{db4}, 3 levels, universal threshold $\lambda=\sigma\sqrt{2\ln N}$ with $\sigma$ estimated
+from the finest level as $\mathrm{median}(|d_1|)/0.6745$. The estimate was $\hat\sigma=3.86$ instead of the true $1.2$, the threshold $\lambda=14.8$ removed nearly all details,
+and the SNR dropped from 8.4~dB to $-0.1$~dB (green line in Fig.~19). The reason is that d1 (250--500~Hz) contains three strong sinusoids (270, 320, 390~Hz),
+so the assumption ``d1 = noise only'' is false for this signal.
+
+\textbf{(b) Improved approach.} Wavelet \texttt{sym8}, 5 levels, a separate SURE threshold (\lstinline|thselect(d/sigma,'rigrsure')|) for every level, and the known noise level $\sigma=1.2$.
+The thresholds obtained are 0.28 (d1), 0.22 (d2), 0.16 (d3), 2.08 (d4) and 2.22 (d5): the levels that contain the sinusoids are kept almost unchanged,
+while d4 and d5, which contain only noise, are strongly thresholded. The SNR increased from 8.38 to 9.06~dB.
+
+\fig[0.9]{fig17_dwt_coeffs}{DWT of $X_{12}$ (\texttt{sym8}, 5 levels): detail coefficients d1--d5 with the SURE thresholds (dashed) and approximation a5.}
+\fig{fig18_dwt_filter}{DWT denoising of $X_{12}$: time course and spectrum before (grey) and after (blue).}
+\fig{fig19_dwt_vs_orig}{Comparison of the original $X_{11}$, the noisy $X_{12}$ and the DWT results (improved SURE method and the naive universal threshold).}
+
+\begin{table}[H]\centering\caption{SNR [dB] after DWT denoising (SURE, $\sigma=1.2$) for different wavelets and levels; input SNR = 8.38~dB.}\label{tab:dwt}
+\begin{tabular}{lccc}\toprule
+Wavelet & 1 level & 3 levels & 5 levels\\\midrule
+haar & 8.57 & 8.60 & 8.70\\
+db4 & 8.57 & 8.62 & 8.99\\
+sym8 & 8.59 & 8.65 & \textbf{9.06}\\
+coif5 & 8.57 & 8.62 & 8.96\\\bottomrule
+\end{tabular}\end{table}
+
+\textbf{Description of Figs.~17--19.} The coefficient energy is concentrated in d1 (9175), d2 (6908) and d3 (1793) -- the levels that contain the six sinusoids --
+whereas d4 and d5 contain only noise (91 and 247). The DWT can therefore remove the noise below $\approx$62~Hz, but in the 62--500~Hz band the noise and
+the sinusoids share the same coefficients, and thresholding cannot separate them. The gain (+0.7~dB) is small: a sum of stationary sinusoids is \emph{not} sparse in the
+wavelet domain (a sinusoid produces many medium-size coefficients, like noise). Smoother wavelets with more vanishing moments (\texttt{sym8}, \texttt{db4}, \texttt{coif5})
+give slightly better results than \texttt{haar}, and more decomposition levels help because more noise-only bands are separated. DWT denoising is much more effective
+for signals with transients, edges or short pulses (e.g.\ impacts, encoder or force signals in robotics), which are represented by a few large coefficients.
+
+\section{Summary and conclusions}
+\begin{enumerate}[leftmargin=*]
+\item A six-component signal ($F=100\dots390$~Hz) was generated with $F_s=1000$~Hz, which satisfies the Nyquist condition ($F_s>780$~Hz). White noise with $\sigma=1.2$ gives SNR $\approx8.4$~dB:
+the signal is hidden in the time domain but all six components are clearly visible in the amplitude spectrum, because the noise power is spread over all frequencies.
+\item STFT: the window length controls the trade-off between frequency resolution ($\approx F_s/N$) and time resolution ($N/F_s$). For our stationary components $N\ge128$ is needed
+to resolve all lines; $N=32$ merges them. Hann and Hamming windows reduce spectral leakage compared with the rectangular window at the cost of a wider main lobe; with noise, longer windows give a clearer spectrogram.
+\item Elliptic band-stop filter: the minimal order for $R_p=1$~dB, $R_s=40$~dB is 8 (Butterworth would need 24). Components 210 and 270~Hz were attenuated by over 42~dB while the others changed by less than 1~dB.
+Smaller $R_p$ or larger $R_s$ increases the order. Zero-phase filtering (\texttt{filtfilt}) removed the phase distortion.
+\item FIR filters are always stable and have linear phase (constant delay), but need high orders: \texttt{fir1} 80, \texttt{firpm} 37. The equiripple design \texttt{firpm} meets the same specification with less than half of the order of the window method.
+\item The IIR Yule--Walker filter achieved a comparable result with order 10 and a much smaller delay, but with a wider transition band (only 23~dB at 270~Hz), non-linear phase and the need to check stability. Higher order improves selectivity but moves poles towards the unit circle.
+\item Frequency-selective filters cannot remove noise that lies in the pass band; all low-pass filters gave an output SNR of about 7--8~dB with respect to the ideal signal (from $-2.6$~dB before filtering).
+\item DWT denoising with the standard universal threshold failed for this signal (the noise estimate from d1 was spoiled by the 270--390~Hz components); a level-dependent SURE threshold with known $\sigma$ gave a small improvement (8.4 $\to$ 9.1~dB). For a signal made of stationary sinusoids classical frequency-selective filtering is more suitable than wavelet thresholding.
+\item Difficulties: choosing the transition bands between closely spaced components (only 60~Hz between 210 and 270~Hz), the trade-off between order and selectivity, and choosing the noise estimate and threshold rule for the DWT.
+\end{enumerate}
+
+\appendix
+\section{MATLAB script}\label{app:code}
+Main functions used: \texttt{fft} (spectrum), \texttt{spectrogram} (STFT), \texttt{rectwin, hann, hamming} (windows), \texttt{ellipord, ellip} (elliptic filter),
+\texttt{fir1}, \texttt{firpmord, firpm} (FIR), \texttt{yulewalk} (IIR), \texttt{freqz} (frequency response), \texttt{impz} (impulse response), \texttt{tf} (transfer function),
+\texttt{filter, filtfilt} (filtration), \texttt{wavedec, waverec, detcoef, thselect, wthresh} (DWT).
+\lstinputlisting{../matlab/project2026.m}
+\end{document}

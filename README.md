@@ -11,6 +11,19 @@ Interactive signal processing lessons, built with visualisations and widgets. Ea
 
 `index.html` is a landing page that links all lessons, so the repo works as a GitHub Pages site.
 
+## Course project (2026)
+
+My complete solution to the course project: signal generation, spectrum, STFT, FIR/IIR filters and DWT, using row 3 of the task (100 150 210 270 320 390 Hz).
+
+| What | File |
+|---|---|
+| Interactive walkthrough | [project/interactive/project-explained.html](project/interactive/project-explained.html) |
+| Report (PDF) | [project/report/report.pdf](project/report/report.pdf) |
+| Report (LaTeX source) | [project/report/report.tex](project/report/report.tex) |
+| MATLAB code | [project/matlab/project2026.m](project/matlab/project2026.m) |
+| Figures (PNG and PDF) | [project/figures/](project/figures/) |
+| Numeric results | [project/results.json](project/results.json) |
+
 ## Course material
 
 The original course files are in [course-material/](course-material/):

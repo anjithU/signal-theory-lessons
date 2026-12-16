@@ -1,0 +1,248 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Course project, step by step</title>
+<meta name="claude:search" content="An interactive walk-through of a signal processing course project: build a six-tone signal with noise, see its spectrum, explore STFT spectrograms with different windows, try band-stop, FIR and IIR low-pass filters, and denoise with a wavelet transform. Sliders and buttons redraw live plots, with short plain-language steps and quick checks.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link href="https://fonts.googleapis.com/css2?family=Source+Serif+4:opsz,wght@8..60,600&family=Inter:wght@400;600&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:light dark;--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#e9eef1);--mut:light-dark(#555,#9fb0ba);--red:light-dark(#e3120b,#ff5a4f);--sl:light-dark(#2e6f8e,#7cc3e3);--pan:light-dark(#e3ecf0,#18262e);--rule:light-dark(#d4dde2,#2a3a44);--grey:light-dark(#b9c3c9,#4b5d68)}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 Inter,system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:"Source Serif 4",Georgia,serif;font-weight:600;line-height:1.08;margin:0 0 .4em}
+h1{font-size:clamp(32px,5vw,50px)}h2{font-size:clamp(26px,3.6vw,38px)}h3{font-size:20px;margin-top:1em}
+.w{max-width:1240px;margin:auto;padding:0 18px}
+header{border-bottom:1px solid var(--rule)}.tab{display:inline-block;background:var(--red);color:#fff;padding:4px 12px;font-weight:600;font-size:14px;margin-top:18px}
+.lead{font-size:17px;max-width:68ch;color:var(--mut)}
+nav{position:sticky;top:0;background:var(--bg);border-bottom:1px solid var(--rule);z-index:5}
+nav .w{display:flex;gap:6px;overflow-x:auto;padding-block:8px}nav a{flex:none;color:var(--ink);text-decoration:none;padding:8px 12px;border-radius:20px;background:var(--pan);font-size:14px}
+nav a:hover,nav a:focus-visible{background:var(--sl);color:#fff}
+section{padding:34px 0;border-bottom:1px solid var(--rule)}
+.g{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.6fr);gap:28px;align-items:start}
+@media(max-width:860px){.g{grid-template-columns:minmax(0,1fr)}}
+.steps{counter-reset:s;list-style:none;padding:0;margin:0}.steps li{counter-increment:s;padding:8px 0 8px 40px;position:relative;border-top:1px solid var(--rule)}
+.steps li::before{content:counter(s);position:absolute;left:0;top:8px;width:28px;height:28px;border-radius:50%;background:var(--sl);color:#fff;display:grid;place-items:center;font-weight:600;font-size:14px}
+.pan{background:var(--pan);padding:16px;border-radius:6px}
+canvas{width:100%;display:block;background:var(--bg);border-radius:4px}
+.ctl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px 16px;margin:10px 0}
+label{font-size:14px;color:var(--mut);display:block}input[type=range]{width:100%;height:32px;accent-color:var(--red)}
+.btns{display:flex;flex-wrap:wrap;gap:6px;margin:8px 0}
+button{font:inherit;font-size:15px;min-height:44px;padding:8px 14px;border-radius:22px;border:1px solid var(--sl);background:var(--bg);color:var(--ink);cursor:pointer}
+button[aria-pressed=true]{background:var(--sl);color:#fff}button:focus-visible,input:focus-visible,a:focus-visible{outline:3px solid var(--red);outline-offset:2px}
+.big{font-family:"Source Serif 4",serif;font-size:34px;color:var(--red);line-height:1}
+.kp{display:flex;flex-wrap:wrap;gap:22px;margin:10px 0}.kp div{font-size:14px;color:var(--mut)}
+.try{border-left:4px solid var(--red);padding:6px 12px;margin:12px 0;background:var(--pan)}
+details{border-top:1px solid var(--rule);padding:10px 0}summary{cursor:pointer;font-weight:600;min-height:32px}
+code{background:var(--pan);padding:1px 5px;border-radius:3px;font-size:14px;overflow-wrap:anywhere}
+pre{overflow-x:auto;background:var(--pan);padding:10px;border-radius:4px;font-size:13px}
+.note{font-size:13px;color:var(--mut)}
+footer{padding:30px 0;color:var(--mut);font-size:14px}
+</style></head><body>
+<header><div class="w"><span class="tab">Signal processing project 2026</span>
+<h1>Your course project, one small step at a time</h1>
+<p class="lead">We build a signal out of six musical-like tones, hide it in noise, look at it in four different ways and then clean it with four kinds of filters. Move the sliders: every plot is recomputed live, with the same numbers as the report.</p>
+</div></header>
+<nav aria-label="Sections"><div class="w"><a href="#build">1 Build the signal</a><a href="#spectrum">2 Spectrum</a><a href="#stft">3 STFT</a><a href="#bandstop">4 Band-stop</a><a href="#lowpass">5 Low-pass FIR and IIR</a><a href="#dwt">6 Wavelets</a><a href="#check">Quick check</a></div></nav>
+
+<section id="build"><div class="w g">
+<div><h2>1. Build the signal</h2>
+<ol class="steps">
+<li>A <b>sine wave</b> is a smooth up-and-down wiggle. Its <b>frequency</b> F says how many wiggles per second (Hz). Its <b>amplitude</b> A says how tall it is.</li>
+<li>We add six of them: 100, 150, 210, 270, 320, 390 Hz. That sum is <b>X11</b>.</li>
+<li>Then we add random noise with size 1.2. That is <b>X12</b>, the "dirty" signal.</li>
+<li>A computer stores the signal as dots, 1000 dots per second (<b>Fs = 1000 Hz</b>). Rule: Fs must be more than 2 × the highest tone, 2 × 390 = 780. 1000 is enough.</li>
+</ol>
+<div class="try">Try: set every amplitude to 0 except one. You see one clean sine. Then bring the others back and watch the shape get messy.</div>
+</div>
+<div class="pan">
+<div class="ctl" id="amps"></div>
+<div class="ctl"><div><label for="noise">Noise size: <b id="nv">1.2</b></label><input id="noise" type="range" min="0" max="3" step="0.1" value="1.2"></div>
+<div><label for="zoom">Time shown: <b id="zv">100</b> ms</label><input id="zoom" type="range" min="20" max="500" step="10" value="100"></div></div>
+<canvas id="cTime" height="230" aria-label="Time plot of the clean and noisy signal"></canvas>
+<div class="kp"><div>Signal-to-noise ratio<div class="big" id="snr">8.4 dB</div></div><div>Clean signal: <b style="color:var(--sl)">blue</b><br>Noisy signal: <b style="color:var(--red)">red</b></div></div>
+</div></div></section>
+
+<section id="spectrum"><div class="w g">
+<div><h2>2. The spectrum shows what is hidden</h2>
+<ol class="steps">
+<li>The <b>FFT</b> asks: "how much of each frequency is inside the signal?"</li>
+<li>Each tone becomes one <b>spike</b>. Spike position = frequency, spike height = amplitude.</li>
+<li>Noise has all frequencies a little bit, so it becomes a low <b>grass</b> along the bottom.</li>
+<li>In the time plot the tones were lost in noise. Here they stand clearly above the grass. That is why engineers love spectra.</li>
+</ol>
+<div class="try">Try: raise the noise to 3 in step 1. The grass grows, but the six spikes are still visible.</div>
+<details><summary>MATLAB lines for this step</summary><pre>Y = fft(X12);  P2 = abs(Y/L);
+P1 = P2(1:L/2+1);  P1(2:end-1) = 2*P1(2:end-1);
+f  = Fs*(0:L/2)/L;  plot(f, P1)</pre></details>
+</div>
+<div class="pan"><div class="btns" id="specBtns"><button aria-pressed="false" data-s="0">Clean X11</button><button aria-pressed="true" data-s="1">Noisy X12</button></div>
+<canvas id="cSpec" height="260" aria-label="Amplitude spectrum"></canvas></div>
+</div></section>
+
+<section id="stft"><div class="w g">
+<div><h2>3. STFT: a spectrum for every moment</h2>
+<ol class="steps">
+<li>Cut the signal into short pieces (the <b>window</b>, N dots long).</li>
+<li>Do an FFT of every piece and paint it as one column: bright = strong.</li>
+<li><b>Short window</b>: you know <i>when</i> well, but tones blur together. <b>Long window</b>: thin sharp lines, but time gets coarse. You cannot have both.</li>
+<li>The <b>window shape</b> matters too. Rectangular cuts hard and "leaks" energy (stripes). Hann and Hamming fade in and out, so the picture is cleaner.</li>
+</ol>
+<div class="try">Try: N = 32 with Rectangular, then N = 128 with Hann. Count the lines. With 32 you cannot separate 100 from 150 Hz.</div>
+</div>
+<div class="pan">
+<div class="btns" id="winBtns"><button data-w="rect" aria-pressed="false">Rectangular</button><button data-w="hann" aria-pressed="true">Hann</button><button data-w="hamm" aria-pressed="false">Hamming</button></div>
+<div class="btns" id="nBtns"><button data-n="32">N = 32</button><button data-n="64">64</button><button data-n="128" aria-pressed="true">128</button><button data-n="256">256</button><button data-n="512">512</button></div>
+<div class="btns" id="sigBtns"><button data-x="0" aria-pressed="false">Clean X11</button><button data-x="1" aria-pressed="true">Noisy X12</button></div>
+<canvas id="cStft" height="300" aria-label="Spectrogram"></canvas>
+<p class="note" id="stftInfo"></p></div>
+</div></section>
+
+<section id="bandstop"><div class="w g">
+<div><h2>4. Band-stop: remove two tones from the middle</h2>
+<ol class="steps">
+<li>A filter is a <b>gate for frequencies</b>. Its curve |H| says how much of each frequency gets through (0 dB = all, −40 dB = 1 %).</li>
+<li>Task: keep 100, 150, 320, 390 Hz and block 210 and 270 Hz. That shape is a <b>band-stop</b>.</li>
+<li><b>Elliptic</b> filters allow small ripples (Rp = 1 dB in the pass band) and need only stop-band floor Rs = 40 dB. In exchange they are the steepest: <code>ellipord</code> found order <b>8</b>. A Butterworth would need 24.</li>
+<li>Asking for more (smaller Rp, bigger Rs) costs a higher order.</li>
+</ol></div>
+<div class="pan"><canvas id="cBsH" height="200" aria-label="Band-stop response"></canvas><canvas id="cBsS" height="200" aria-label="Spectrum before and after band-stop"></canvas>
+<p class="note">Top: filter curve in dB, dotted lines are the six tones. Bottom: spectrum of X11 before (grey) and after (blue).</p></div>
+</div></section>
+
+<section id="lowpass"><div class="w g">
+<div><h2>5. Low-pass: keep everything up to 210 Hz</h2>
+<ol class="steps">
+<li>Now on the noisy X12. Keep 100, 150, 210 Hz. Block 270 Hz and higher. The gate opens up to 220 Hz and is shut from 260 Hz.</li>
+<li><b>FIR</b> (fir1, firpm): output = weighted average of the last N inputs. Always stable, straight-line phase (every tone delayed the same), but needs many weights.</li>
+<li><b>fir1</b> uses a window (Hamming). <b>firpm</b> spreads the error evenly, so it reaches the goal with order 37 instead of 80.</li>
+<li><b>IIR</b> (yulewalk): also feeds back old outputs. Order 10 is enough, small delay, but its edge is softer (only −23 dB at 270 Hz) and its phase is bent.</li>
+<li>No filter can remove the noise that sits <b>inside</b> 0–220 Hz, because it lives at the same frequencies as the tones we keep.</li>
+</ol>
+<div class="try">Try: pick fir1 and drag the order down to 20. The edge becomes lazy and 270 Hz leaks through.</div></div>
+<div class="pan">
+<div class="btns" id="lpBtns"><button data-f="fir1" aria-pressed="true">FIR fir1</button><button data-f="pm" aria-pressed="false">FIR firpm (37)</button><button data-f="yw" aria-pressed="false">IIR yulewalk (10)</button></div>
+<div class="ctl" id="ordBox"><div><label for="ord">fir1 order: <b id="ordv">80</b></label><input id="ord" type="range" min="10" max="160" step="2" value="80"></div></div>
+<canvas id="cLpH" height="200" aria-label="Low-pass response"></canvas><canvas id="cLpS" height="200" aria-label="Spectrum before and after low-pass"></canvas>
+<div class="kp"><div>Gain at 270 Hz<div class="big" id="g270">–</div></div><div>Delay<div class="big" id="dly">–</div></div><div>Weights to store<div class="big" id="nco">–</div></div></div>
+</div></div></section>
+
+<section id="dwt"><div class="w g">
+<div><h2>6. Wavelets: shrink the small stuff</h2>
+<ol class="steps">
+<li>The <b>DWT</b> splits the signal into frequency floors: d1 = 250–500 Hz, d2 = 125–250, d3 = 62–125, d4 = 31–62, d5 = 16–31, and a rest a5.</li>
+<li>Idea: real signal = few big numbers, noise = many small numbers. So set small numbers to zero (<b>thresholding</b>) and rebuild.</li>
+<li>Surprise: our tones live in d1–d3 and are <b>not</b> "few big numbers". The textbook threshold (estimated from d1) thinks the tones are noise and erases them. SNR drops to about 0 dB.</li>
+<li>A smarter rule (SURE, one threshold per floor) keeps d1–d3 and cleans only d4–d5. Gain is small: 8.4 → 9.1 dB. Lesson: wavelets shine on bumps and clicks, plain filters on steady tones.</li>
+</ol>
+<p class="note">This demo uses the simple Haar wavelet so it runs in the browser. The report uses sym8, which is a bit smoother.</p></div>
+<div class="pan">
+<div class="btns" id="dwBtns"><button data-m="naive" aria-pressed="false">Textbook threshold</button><button data-m="lvl" aria-pressed="true">Per-floor threshold</button><button data-m="man" aria-pressed="false">Manual</button></div>
+<div class="ctl"><div><label for="thr">Manual threshold: <b id="thv">1.0</b></label><input id="thr" type="range" min="0" max="15" step="0.1" value="1"></div></div>
+<div id="lvBars"></div>
+<canvas id="cDwt" height="220" aria-label="Wavelet denoising result"></canvas>
+<div class="kp"><div>SNR before<div class="big" id="sb">–</div></div><div>SNR after<div class="big" id="sa">–</div></div></div>
+</div></div></section>
+
+<section id="check"><div class="w"><h2>Quick check</h2>
+<div id="quiz"></div></div></section>
+<footer><div class="w">Files: <code>project/matlab/project2026.m</code>, <code>project/report/report.pdf</code>, figures in <code>project/figures/</code>. Noise is random, so numbers here move a little each time you change the noise slider.</div></footer>
+
+<script>
+{
+const C={"bsb": [0.2940646807870344, -0.14655091202779916, 1.09279791127326, -0.41375029371249245, 1.6019568154864507, -0.41375029371249267, 1.0927979112732593, -0.14655091202779916, 0.2940646807870344], "bsa": [1.0, -0.3598414208378079, 1.55441189422311, -0.49240980680523877, 1.5369597875905694, -0.309371145046362, 0.596560725711644, -0.09571421292708918, 0.22166354619068698], "ywb": [0.03758799532788557, 0.1255654435297477, 0.25635398019129274, 0.3699459452358415, 0.41220353340664917, 0.37636694181633107, 0.28069115136340395, 0.17181234691795877, 0.08110516803156323, 0.02361524169031348, 0.004460361582616105], "ywa": [1.0, -1.3082367669598982, 3.0345040122646854, -2.7386721925438287, 3.1584554346855773, -1.978031645952129, 1.35053397382356, -0.5472534772472231, 0.20479594672238696, -0.04179460079442546, 0.005056977429064329], "pm": [0.0088106595, -0.0001159469, -0.0168780259, -0.0191613998, 0.0012161467, 0.0128234829, -0.0058431107, -0.0212155103, 0.0017076209, 0.0272825317, 0.0023179195, -0.0371754027, -0.0108813131, 0.0513003125, 0.0270953873, -0.0779599054, -0.0686614252, 0.1666894467, 0.430898114, 0.430898114, 0.1666894467, -0.0686614252, -0.0779599054, 0.0270953873, 0.0513003125, -0.0108813131, -0.0371754027, 0.0023179195, 0.0272825317, 0.0017076209, -0.0212155103, -0.0058431107, 0.0128234829, 0.0012161467, -0.0191613998, -0.0168780259, -0.0001159469, 0.0088106595]};
+const Fs=1000,L=1500,F=[100,150,210,270,320,390],A0=[1.6,1.8,1.6,2.6,1.2,1.9];
+let A=A0.slice(),sig=1.2,X11=[],X12=[],noise=[];
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color||'#888'};
+// gaussian noise, fixed seed
+let seed=7;const rnd=()=>{seed=(seed*16807)%2147483647;return seed/2147483647};
+function makeNoise(){noise=[];for(let i=0;i<L;i++){const u=rnd()||1e-9,v=rnd();noise.push(Math.sqrt(-2*Math.log(u))*Math.cos(2*Math.PI*v))}}
+makeNoise();
+function build(){X11=[];X12=[];for(let n=0;n<L;n++){const t=n/Fs;let s=0;F.forEach((f,i)=>{s+=A[i]*(i==1?Math.cos(2*Math.PI*f*t):Math.sin(2*Math.PI*f*t))});X11.push(s);X12.push(s+sig*noise[n])}}
+const snr=(r,y)=>{let a=0,b=0;for(let i=0;i<r.length;i++){a+=r[i]*r[i];b+=(y[i]-r[i])**2}return 10*Math.log10(a/b)};
+function spec(x){const N=x.length,K=Math.floor(N/2)+1,P=new Float64Array(K);for(let k=0;k<K;k++){let re=0,im=0;const w=2*Math.PI*k/N;for(let n=0;n<N;n++){re+=x[n]*Math.cos(w*n);im-=x[n]*Math.sin(w*n)}P[k]=Math.hypot(re,im)/N*(k==0||k==K-1?1:2)}return P}
+function fft(re,im){const n=re.length;for(let i=1,j=0;i<n;i++){let b=n>>1;for(;j&b;b>>=1)j^=b;j^=b;if(i<j){[re[i],re[j]]=[re[j],re[i]];[im[i],im[j]]=[im[j],im[i]]}}
+for(let len=2;len<=n;len<<=1){const a=-2*Math.PI/len;for(let i=0;i<n;i+=len)for(let k=0;k<len/2;k++){const c=Math.cos(a*k),s=Math.sin(a*k),ur=re[i+k],ui=im[i+k],vr=re[i+k+len/2]*c-im[i+k+len/2]*s,vi=re[i+k+len/2]*s+im[i+k+len/2]*c;re[i+k]=ur+vr;im[i+k]=ui+vi;re[i+k+len/2]=ur-vr;im[i+k+len/2]=ui-vi}}}
+function filt(b,a,x){const y=new Float64Array(x.length);for(let n=0;n<x.length;n++){let s=0;for(let k=0;k<b.length&&k<=n;k++)s+=b[k]*x[n-k];for(let k=1;k<a.length&&k<=n;k++)s-=a[k]*y[n-k];y[n]=s/a[0]}return y}
+function H(b,a,f){const w=2*Math.PI*f/Fs;let nr=0,ni=0,dr=0,di=0;b.forEach((v,k)=>{nr+=v*Math.cos(w*k);ni-=v*Math.sin(w*k)});a.forEach((v,k)=>{dr+=v*Math.cos(w*k);di-=v*Math.sin(w*k)});return Math.hypot(nr,ni)/Math.hypot(dr,di)}
+// plotting helper
+function setup(cv){const r=window.devicePixelRatio||1,w=cv.clientWidth,h=+cv.getAttribute('height');cv.width=w*r;cv.height=h*r;cv.style.height=h+'px';const g=cv.getContext('2d');g.setTransform(r,0,0,r,0,0);g.clearRect(0,0,w,h);return{g,w,h}}
+function axes(cv,xr,yr,xl,yl,marks){const o=setup(cv),{g,w,h}=o,m={l:44,r:10,t:10,b:30};o.X=x=>m.l+(x-xr[0])/(xr[1]-xr[0])*(w-m.l-m.r);o.Y=y=>h-m.b-(y-yr[0])/(yr[1]-yr[0])*(h-m.t-m.b);
+g.strokeStyle=css('--rule');g.fillStyle=css('--mut');g.font='12px Inter,sans-serif';g.lineWidth=1;
+for(let i=0;i<=5;i++){const x=xr[0]+i*(xr[1]-xr[0])/5,y=yr[0]+i*(yr[1]-yr[0])/5;g.beginPath();g.moveTo(o.X(x),m.t);g.lineTo(o.X(x),h-m.b);g.moveTo(m.l,o.Y(y));g.lineTo(w-m.r,o.Y(y));g.stroke();g.textAlign='center';g.fillText(+x.toFixed(1),o.X(x),h-m.b+14);g.textAlign='right';g.fillText(+y.toFixed(1),m.l-4,o.Y(y)+4)}
+g.textAlign='right';g.fillText(xl,w-m.r,h-3);g.save();g.translate(11,m.t+4);g.rotate(-Math.PI/2);g.textAlign='right';g.fillText(yl,0,0);g.restore();
+if(marks){g.setLineDash([2,3]);g.strokeStyle=css('--grey');F.forEach(f=>{g.beginPath();g.moveTo(o.X(f),m.t);g.lineTo(o.X(f),h-m.b);g.stroke()});g.setLineDash([])}return o}
+function line(o,xs,ys,col,lw=1.4){const g=o.g;g.strokeStyle=col;g.lineWidth=lw;g.beginPath();xs.forEach((x,i)=>{const X=o.X(x),Y=Math.max(0,Math.min(o.h,o.Y(ys[i])));i?g.lineTo(X,Y):g.moveTo(X,Y)});g.stroke()}
+const fr=Array.from({length:751},(_,k)=>k*Fs/L);
+// 1 build
+const ampBox=document.getElementById('amps');
+ampBox.innerHTML=F.map((f,i)=>`<div><label for="a${i}">A${i+1} at ${f} Hz: <b id="av${i}">${A[i]}</b></label><input id="a${i}" type="range" min="0" max="4" step="0.1" value="${A[i]}"></div>`).join('');
+let zoom=100,specSel=1,P11,P12;
+function drawTime(){const n=Math.round(zoom),t=Array.from({length:n},(_,i)=>i);let mx=0;for(let i=0;i<n;i++)mx=Math.max(mx,Math.abs(X12[i]),Math.abs(X11[i]));mx=Math.ceil(mx);
+const o=axes(cTime,[0,n],[-mx,mx],'t [ms]','amplitude');line(o,t,X12.slice(0,n),css('--red'),1);line(o,t,X11.slice(0,n),css('--sl'),1.6)}
+function drawSpec(){const P=specSel?P12:P11;const o=axes(cSpec,[0,500],[0,4],'f [Hz]','|P1(f)|',false);line(o,fr,Array.from(P),specSel?css('--red'):css('--sl'),1.2);
+o.g.fillStyle=css('--ink');o.g.textAlign='center';F.forEach((f,i)=>{if(A[i]>0.05)o.g.fillText(f+' Hz',o.X(f),Math.max(14,o.Y(P[f*1.5])-6))})}
+function all(){build();document.getElementById('snr').textContent=sig>0?snr(X11,X12).toFixed(1)+' dB':'∞ (no noise)';P11=spec(X11);P12=spec(X12);drawTime();drawSpec();drawStft();drawBs();drawLp();drawDwt()}
+ampBox.addEventListener('input',e=>{const i=+e.target.id.slice(1);A[i]=+e.target.value;document.getElementById('av'+i).textContent=A[i].toFixed(1);clearTimeout(window._t);window._t=setTimeout(all,80)});
+const noiseIn=document.getElementById('noise');noiseIn.addEventListener('input',e=>{sig=+e.target.value;document.getElementById('nv').textContent=sig.toFixed(1);clearTimeout(window._t);window._t=setTimeout(all,80)});
+document.getElementById('zoom').addEventListener('input',e=>{zoom=+e.target.value;document.getElementById('zv').textContent=zoom;drawTime()});
+function group(id,attr,cb){const el=document.getElementById(id);el.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;el.querySelectorAll('button').forEach(x=>x.setAttribute('aria-pressed',x===b));cb(b.dataset[attr])})}
+group('specBtns','s',v=>{specSel=+v;drawSpec()});
+// 3 STFT
+let win='hann',N=128,sx=1;
+document.querySelectorAll('#nBtns button').forEach(b=>{if(!b.hasAttribute('aria-pressed'))b.setAttribute('aria-pressed','false')});
+const wf=(t,n,N)=>t=='rect'?1:t=='hann'?0.5-0.5*Math.cos(2*Math.PI*n/(N-1)):0.54-0.46*Math.cos(2*Math.PI*n/(N-1));
+function drawStft(){const x=sx?X12:X11,nfft=Math.max(512,N),hop=Math.max(1,N/4),frames=[];
+for(let s=0;s+N<=L;s+=hop){const re=new Float64Array(nfft),im=new Float64Array(nfft);for(let n=0;n<N;n++)re[n]=x[s+n]*wf(win,n,N);fft(re,im);const col=new Float64Array(nfft/2+1);for(let k=0;k<=nfft/2;k++)col[k]=20*Math.log10(Math.hypot(re[k],im[k])+1e-9);frames.push(col)}
+let mx=-1e9;frames.forEach(c=>c.forEach(v=>{if(v>mx)mx=v}));
+const o=axes(cStft,[0,L],[0,500],'t [ms]','f [Hz]',false),g=o.g,x0=o.X(0),x1=o.X(L),y0=o.Y(0),y1=o.Y(500);
+const W=Math.max(1,Math.round(x1-x0)),Hh=Math.round(y0-y1),img=g.createImageData(W,Hh),r=window.devicePixelRatio||1;
+const t0=N/2;
+for(let px=0;px<W;px++){const t=px/W*L;let fi=Math.round((t-t0)/hop);fi=Math.max(0,Math.min(frames.length-1,fi));const col=frames[fi];
+for(let py=0;py<Hh;py++){const k=Math.round((1-py/Hh)*nfft/2);let v=(col[k]-mx+60)/60;v=Math.max(0,Math.min(1,v));const p=(py*W+px)*4;
+img.data[p]=Math.round(255*Math.min(1,Math.max(0,1.6*v-0.5)));img.data[p+1]=Math.round(255*Math.pow(v,1.3)*0.9);img.data[p+2]=Math.round(255*(0.35+0.4*v-0.6*v*v+0.3*(1-v)));img.data[p+3]=255}}
+const tmp=document.createElement('canvas');tmp.width=W;tmp.height=Hh;tmp.getContext('2d').putImageData(img,0,0);g.drawImage(tmp,x0,y1,W,Hh);
+document.getElementById('stftInfo').textContent=`Window ${N} dots = ${N} ms long. Frequency detail about ${(Fs/N).toFixed(1)} Hz, time detail about ${N} ms. ${N<=32?'Tones 50 Hz apart melt together.':N>=512?'Lines are razor thin, but only a few time columns.':'All six lines are separate.'}`}
+group('winBtns','w',v=>{win=v;drawStft()});group('nBtns','n',v=>{N=+v;drawStft()});group('sigBtns','x',v=>{sx=+v;drawStft()});
+// 4 band-stop
+const ff=Array.from({length:501},(_,i)=>i);
+function drawBs(){let o=axes(cBsH,[0,500],[-80,5],'f [Hz]','|H| dB',true);line(o,ff,ff.map(f=>20*Math.log10(H(C.bsb,C.bsa,f)+1e-9)),css('--red'),1.8);
+const y=filt(C.bsb,C.bsa,X11),P=spec(y);o=axes(cBsS,[0,500],[0,4],'f [Hz]','|P1(f)|',false);line(o,fr,Array.from(P11),css('--grey'),1.2);line(o,fr,Array.from(P),css('--sl'),1.5)}
+// 5 low-pass
+let lp='fir1',ord=80;
+function fir1(N,fc){const b=[],M=N/2,wc=2*Math.PI*fc/Fs;let s=0;for(let n=0;n<=N;n++){const k=n-M,h=k==0?wc/Math.PI:Math.sin(wc*k)/(Math.PI*k),w=0.54-0.46*Math.cos(2*Math.PI*n/N);b.push(h*w);s+=h*w}return b.map(v=>v/s)}
+function drawLp(){let b,a=[1],dl,nc;if(lp=='fir1'){b=fir1(ord,240);dl=ord/2+' ms';nc=ord+1}else if(lp=='pm'){b=C.pm;dl='18.5 ms';nc=38}else{b=C.ywb;a=C.ywa;dl='2–10 ms';nc=21}
+document.getElementById('ordBox').style.display=lp=='fir1'?'':'none';
+let o=axes(cLpH,[0,500],[-90,5],'f [Hz]','|H| dB',true);line(o,ff,ff.map(f=>20*Math.log10(H(b,a,f)+1e-9)),css('--red'),1.8);
+const y=filt(b,a,X12),P=spec(y);o=axes(cLpS,[0,500],[0,4],'f [Hz]','|P1(f)|',false);line(o,fr,Array.from(P12),css('--grey'),1.1);line(o,fr,Array.from(P),css('--sl'),1.5);
+document.getElementById('g270').textContent=(20*Math.log10(H(b,a,270))).toFixed(0)+' dB';document.getElementById('dly').textContent=dl;document.getElementById('nco').textContent=nc+(a.length>1?' + 10':'')}
+group('lpBtns','f',v=>{lp=v;drawLp()});
+document.getElementById('ord').addEventListener('input',e=>{ord=+e.target.value;document.getElementById('ordv').textContent=ord;drawLp()});
+// 6 DWT (Haar)
+let dm='lvl',mthr=1;
+function haarDec(x,lev){let a=Array.from(x);const d=[];for(let j=0;j<lev;j++){if(a.length%2)a.push(a[a.length-1]);const na=[],nd=[];for(let i=0;i<a.length;i+=2){na.push((a[i]+a[i+1])/Math.SQRT2);nd.push((a[i]-a[i+1])/Math.SQRT2)}d.push(nd);a=na}return{a,d}}
+function haarRec(a,d,n){a=a.slice();for(let j=d.length-1;j>=0;j--){const r=[];for(let i=0;i<d[j].length;i++){r.push((a[i]+d[j][i])/Math.SQRT2,(a[i]-d[j][i])/Math.SQRT2)}a=r}return a.slice(0,n)}
+const soft=(v,t)=>Math.sign(v)*Math.max(Math.abs(v)-t,0);
+function sure(c,s){const a=c.map(v=>(v/s)**2).sort((x,y)=>x-y),n=a.length;let cs=0,best=1e18,bi=0;for(let i=0;i<n;i++){cs+=a[i];const r=(n-2*(i+1)+cs+(n-1-i)*a[i])/n;if(r<best){best=r;bi=i}}return s*Math.sqrt(a[bi])}
+function med(v){const s=v.map(Math.abs).sort((a,b)=>a-b);return s[Math.floor(s.length/2)]}
+function drawDwt(){const lev=5,D=haarDec(X12,lev);let th;
+if(dm=='naive'){const s=med(D.d[0])/0.6745,t=s*Math.sqrt(2*Math.log(L));th=D.d.map(()=>t)}else if(dm=='lvl'){th=D.d.map(c=>sure(c,Math.max(sig,0.01)))}else th=D.d.map(()=>mthr);
+const dd=D.d.map((c,j)=>c.map(v=>soft(v,th[j]))),y=haarRec(D.a,dd,L);
+const names=['d1 250–500 Hz','d2 125–250 Hz','d3 62–125 Hz','d4 31–62 Hz','d5 16–31 Hz'];
+document.getElementById('lvBars').innerHTML=D.d.map((c,j)=>{const keep=c.reduce((s,v)=>s+(Math.abs(v)>th[j]?1:0),0)/c.length*100;return `<div style="display:grid;grid-template-columns:8.5em minmax(0,1fr) 5.5em;gap:8px;align-items:center;font-size:13px;margin:3px 0"><span>${names[j]}</span><span style="background:var(--bg);height:14px;border-radius:7px;overflow:hidden"><span style="display:block;height:100%;width:${keep.toFixed(0)}%;background:var(--sl)"></span></span><span>keeps ${keep.toFixed(0)}%</span></div>`}).join('');
+const n=80,t=Array.from({length:n},(_,i)=>i);const o=axes(cDwt,[0,n],[-9,9],'t [ms]','amplitude');line(o,t,X12.slice(0,n),css('--grey'),1);line(o,t,X11.slice(0,n),css('--ink'),1.4);line(o,t,y.slice(0,n),css('--red'),1.6);
+o.g.font='12px Inter';o.g.fillStyle=css('--ink');o.g.textAlign='left';o.g.fillText('black: original   red: denoised   grey: noisy',50,22);
+document.getElementById('sb').textContent=sig>0?snr(X11,X12).toFixed(1)+' dB':'∞';document.getElementById('sa').textContent=snr(X11,y).toFixed(1)+' dB'}
+group('dwBtns','m',v=>{dm=v;drawDwt()});
+document.getElementById('thr').addEventListener('input',e=>{mthr=+e.target.value;document.getElementById('thv').textContent=mthr.toFixed(1);dm='man';document.querySelectorAll('#dwBtns button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.m=='man'));drawDwt()});
+// quiz
+const Q=[["Why is Fs = 1000 Hz a valid sampling rate here?",["It must be above 2 × 390 = 780 Hz, and 1000 is above that.","Any Fs above 390 Hz works.","Fs must equal the highest frequency."],0],
+["You make the STFT window longer. What happens?",["Better time detail, worse frequency detail.","Sharper frequency lines, worse time detail.","Nothing changes."],1],
+["Why do Hann and Hamming windows give a cleaner spectrogram than rectangular?",["They are longer.","Their side lobes are lower, so less energy leaks to other frequencies.","They remove the noise."],1],
+["Why did ellipord give order 8 while Butterworth needs 24?",["Elliptic filters allow ripples in both bands and get the steepest edge per order.","Butterworth is FIR.","Elliptic filters ignore Rs."],0],
+["Main advantage of FIR (fir1, firpm) over the IIR yulewalk filter?",["Lower order.","Always stable and linear phase: every tone gets the same delay.","Sharper edge with order 10."],1],
+["Why did the textbook wavelet threshold fail on this signal?",["The noise was too small.","d1 (250–500 Hz) holds the 270, 320, 390 Hz tones, so the noise estimate came out 3× too big.","Haar is the wrong wavelet."],1]];
+const qz=document.getElementById('quiz');qz.innerHTML=Q.map((q,i)=>`<details><summary>${i+1}. ${q[0]}</summary><div class="btns">${q[1].map((o,j)=>`<button data-q="${i}" data-o="${j}">${o}</button>`).join('')}</div><p id="qa${i}" class="note" aria-live="polite"></p></details>`).join('');
+qz.addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;const i=+b.dataset.q,ok=+b.dataset.o===Q[i][2];document.getElementById('qa'+i).textContent=ok?'Correct!':'Not quite. Hint: look at section '+[1,3,3,4,5,6][i]+' again.';b.setAttribute('aria-pressed',ok)});
+const ro=new ResizeObserver(()=>{clearTimeout(window._r);window._r=setTimeout(all,150)});ro.observe(document.body);
+all();
+}
+</script></body></html>
